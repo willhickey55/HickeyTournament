@@ -1,7 +1,7 @@
 /* Player side of an event (phone-first): your group/match, keeping score, the leaderboard. */
 import { claimScoring, flushScores, joinGroup, wake } from './actions';
 import { Boards, CardStat, ContestLines, Pair, Scorecard } from './Boards';
-import { fmtOf, isRyder, oneBall, sideName } from './lib/event';
+import { fmtOf, isRyder, sideName } from './lib/event';
 import { byOrder, cardLabel, contestsOf, fmtPar, groupDone, line, mNames, roundOf, mstatus, unitsIn } from './lib/scoring';
 import { dayPhase, fmtDate, liveNow } from './lib/time';
 import type { Group } from './lib/types';
@@ -9,11 +9,13 @@ import { C, E, S, emit, groupById, iScore, scorersOf } from './state';
 import { Back, CodeInput, Confirm, Foot, Header, Lock, SecHead, Seg } from './ui';
 import { CardScoring, MatchScoring, Scoring } from './Scoring';
 import { LastChamps } from './History';
-import { HomeHead } from './Head';
+import { useEffect } from 'preact/hooks';
+import { HomeHead, LoadingBody, noteCard } from './Head';
 
 const go = (v: typeof S.view) => { flushScores(); S.view = v; S.review = false; S.confirm = null; emit(); window.scrollTo(0, 0); };
 
 export function PlayerEvent() {
+  useEffect(() => { if (S.view === 'home' && S.evReady && S.ev) noteCard(); });
   if (S.view === 'pick') return <Pick />;
   if (S.view === 'confirm') return <ConfirmGroup />;
   if (S.view === 'score' && S.myGroup && iScore(S.myGroup) && (!E().hold || S.canOrg)) {
@@ -28,7 +30,7 @@ export function PlayerEvent() {
           champions on the left, the leaderboard on the right (Will, Nov 26) */}
       <div class="pl-grid">
         <div class="pl-head"><HomeHead /></div>
-        <main class="pl-main"><div class="wrap event-results">{!S.evReady ? <div class="skpage" role="status" aria-label="Loading"><span class="sk big" /><span class="sk title" /><span class="sk row" /><span class="sk row" /><span class="sk row" /></div>
+        <main class="pl-main"><div class="wrap event-results">{!S.evReady ? <LoadingBody />
           : !S.ev ? <Lock title="This year’s tournament isn’t set up yet">Check back closer to June.</Lock>
           : <>{lateFind() ? null : <div class="pl-card"><MyCard /></div>}<div class="pl-board"><Boards orgView={false} />{lateFind() ? <MyCard /> : null}</div></>}</div></main>
         <div class="pl-champs"><div class="wrap"><LastChamps /></div></div>
@@ -49,7 +51,7 @@ function ScorerButton({ g, start, done }: { g: { id: string; submitted?: boolean
   if (e.hold && !S.canOrg) return <button class="btn primary big" disabled>Scoring isn’t open yet</button>;
   if (mine) return <button class="btn primary big" onClick={() => { S.hole = null; wake(); go('score'); }}><i class="ic ic-pencil" aria-hidden="true" /> {groupDone(C(), groupById(g.id)) ? done : start}</button>;
   return <>
-    <Confirm id="claim" cls="btn primary big" label={ryder ? 'I’ll keep score for this match' : 'I’ll keep score for this group'} again="Tap again to confirm" onYes={claimScoring} />
+    <Confirm id="claim" cls="btn primary big" label={ryder ? 'Keep score for this match' : 'Keep score for this group'} again="Tap again to confirm" onYes={claimScoring} />
     {others ? <span class="lbl">{others} {others === 1 ? 'phone is' : 'phones are'} already keeping score</span> : null}
   </>;
 }
@@ -61,24 +63,27 @@ const rounds = () => [...new Set(S.groups.map(roundOf))].sort((a, b) => a - b);
 function NextRound({ g }: { g: Group }) {
   const next = rounds().find(r => r > roundOf(g));
   if (!next || E().locked || !(g.submitted || mstatus(C(), g).final)) return null;
-  return <button class="pick-cta" onClick={() => { S.pickRound = next; go('pick'); }}><i class="ic ic-flag" aria-hidden="true" /><div><b>Playing Round {next}?</b>
-    <span>Find your next match</span></div><span class="arrow">→</span></button>;
+  return <FindCard title={`Playing Round ${next}?`} button="Find your next match" onClick={() => { S.pickRound = next; go('pick'); }} />;
 }
+
+/** "Playing today?" and one clear button. */
+const FindCard = ({ title, button, onClick }: { title: string; button: string; onClick: () => void }) =>
+  <div class="mine-card find-card"><h2>{title}</h2><button class="btn primary big" onClick={onClick}>{button}</button></div>;
 
 function MyCard() {
   const e = E(), c = C(), g = groupById(S.myGroup);
   if (!g) {
     const ph = dayPhase(e);
     return S.groups.length && !e.locked && ph !== 'after'
-      ? <button class="pick-cta" onClick={() => go('pick')}><i class="ic ic-flag" aria-hidden="true" /><div><b>{ph === 'before' ? 'Playing ' + fmtDate(e.date) + '?' : 'Playing today?'}</b><span>{(isRyder(e) ? 'Find your match' : 'Find your group') + (e.hold ? ' · scoring opens on the day' : ' to keep score')}</span></div><span class="arrow">→</span></button>
+      ? <FindCard title={ph === 'before' ? 'Playing ' + fmtDate(e.date) + '?' : 'Playing today?'} button={isRyder(e) ? 'Find your match' : 'Find your group'} onClick={() => go('pick')} />
       : null;
   }
-  const where = [g.tee, (g.start || 1) > 1 ? 'Hole ' + g.start : ''].filter(Boolean).join(' · ');
+  const where = [g.tee, (g.start || 1) > 1 ? 'Hole ' + g.start : ''].filter(Boolean).join(', ');
   if (isRyder(e)) {
     const st = mstatus(c, g);
     return (
       <><div class="mine-card">
-        <div class="toprow"><span class="lbl">Your match<span class="lblsub">{rounds().length > 1 ? 'Round ' + roundOf(g) + ' · ' : ''}{cardLabel(e, g)}</span></span><span class="lbl" style="white-space:nowrap">{where ? <><i class="ic ic-clock" aria-hidden="true" /> {where}</> : null}</span></div>
+        <div class="toprow"><span class="lbl">Your match<span class="lblsub">{rounds().length > 1 ? 'Round ' + roundOf(g) + ', ' : ''}{cardLabel(e, g)}</span></span><span class="lbl" style="white-space:nowrap">{where ? <><i class="ic ic-clock" aria-hidden="true" /> {where}</> : null}</span></div>
         <div class="vsline"><Pair g={g} k="A" /><div class="stat"><CardStat g={g} st={st} /></div><Pair g={g} k="B" /><ContestLines g={g} /></div>
         <ScorerButton g={g} start={st.thru ? 'Score hole ' + st.next : 'Start scoring'} done="Review and submit result" />
       </div>
@@ -93,7 +98,7 @@ function MyCard() {
         <div class="toprow"><span class="lbl">{one ? 'Your team' : 'Your group, ' + g.name}</span><span class="lbl">{where}</span></div>
         <div style="display:flex;flex-direction:column;gap:2px">{us.map(u => {
           const l = line(c, u);
-          return <div class="toprow" style="font-weight:600"><span>{u.name}</span><span style="font-family:var(--display);font-size:20px">{l.thru ? <>{stab ? l.pts + ' pts' : fmtPar(l.rel)} <span style="font-size:13px;color:var(--bandmuted);font-family:var(--cond)">{l.done ? 'F' : 'thru ' + l.thru}</span></> : '—'}</span></div>;
+          return <div class="toprow" style="font-weight:600"><span>{u.name}</span><span style="font-family:var(--display);font-size:20px">{l.thru ? <>{stab ? l.pts + ' pts' : fmtPar(l.rel)} <span style="font-size:13px;color:var(--bandmuted);font-family:var(--cond)">{l.done ? 'final' : 'thru ' + l.thru}</span></> : <span class="ns">Not started</span>}</span></div>;
         })}</div>
         <ScorerButton g={g} start="Enter scores" done="Review and submit scores" />
       </div>
@@ -110,7 +115,7 @@ function Pick() {
   const gs = [...S.groups].sort(byOrder).filter(g => !ryder || roundOf(g) === round);
   return (
     <>
-      <Header><Back label="← Back" eyebrow="Step 1 of 2" onClick={() => { S.pickRound = null; go('home'); }} />
+      <Header><Back label="← Back" onClick={() => { S.pickRound = null; go('home'); }} />
         <h1 class="evname">Find your {ryder ? 'match' : 'group'}</h1><p class="meta">Tap the {ryder ? 'match' : 'group'} with your name in it.</p></Header>
       <main><div class="wrap">{rs.length > 1 ? <div style="padding-top:12px"><Seg value={round} opts={rs.map(r => [r, 'Round ' + r] as [number, string])} onPick={r => { S.pickRound = r; emit(); }} /></div> : null}
       <div class="pick">{gs.map(g => {
@@ -124,7 +129,7 @@ function Pick() {
             <div class="num"><small>{g.tee || (ryder ? 'Match' : 'Group')}</small>{num}</div>
             <div class="teams2">
               {ryder ? <><div class="t"><i class="sw a"></i><span>{mNames(c, g, 'A')}</span></div><div class="t"><i class="sw b"></i><span>{mNames(c, g, 'B')}</span></div></> : null}
-              {us.map(u => <div class="t"><span>{u.name}{oneBall(e) ? ' · ' + S.players.filter(p => p.teamId === u.id).map(p => p.name).join(', ') : ''}</span></div>)}
+              {us.map(u => <div class="t"><span>{u.name}</span></div>)}
               {!ryder && !us.length ? <div class="t"><span>No players yet</span></div> : null}
             </div>
           </button>
@@ -138,19 +143,20 @@ function Pick() {
 function ConfirmGroup() {
   const g = groupById(S.pickId), e = E(), c = C();
   if (!g) { S.view = 'pick'; return <Pick />; }
+  const facts = [isRyder(e) ? cardLabel(e, g) : '', g.tee, (g.start || 1) > 1 ? 'Starts on hole ' + g.start : ''].filter(Boolean).join(', ');
   return (
     <>
-      <Header><Back label="← Back" eyebrow="Step 2 of 2" onClick={() => go('pick')} /><h1 class="evname">Is this your group?</h1></Header>
+      <Header><Back label="← Back" onClick={() => go('pick')} /><h1 class="evname">Is this your {isRyder(e) ? 'match' : 'group'}?</h1></Header>
       <main><div class="wrap"><div class="confirm">
         <h2>{g.name}</h2>
-        <p class="note">{[isRyder(e) ? cardLabel(e, g) : '', g.tee, (g.start || 1) > 1 ? 'Starts on hole ' + g.start : ''].filter(Boolean).join(' · ')}</p>
+        {facts ? <p class="note">{facts}</p> : null}
         {isRyder(e)
           ? <><div class="side2"><small>{sideName(e, 'A')}</small>{mNames(c, g, 'A')}</div><div class="side2 b"><small>{sideName(e, 'B')}</small>{mNames(c, g, 'B')}</div></>
-          : unitsIn(c, g.id).map(u => <div class="side2" style="border-left-color:var(--ink)">{u.name}</div>)}
+          : unitsIn(c, g.id).map(u => <div class="side2">{u.name}</div>)}
         {e.codes ? <div class="field"><label for="j-code">Group code</label><CodeInput id="j-code" label="Group code" value={S.codeDraft} onInput={v => { S.codeDraft = v; emit(); }} /><small class="note">4 digits from the exec</small></div> : null}
         {S.err ? <p class="err">{S.err}</p> : null}
-        <p class="note">{groupById(S.myGroup) ? `This phone will move from ${groupById(S.myGroup)!.name} to ${g.name}.` : `This phone will be linked to ${g.name} for this event.`}</p>
-        <button class="btn primary big" disabled={S.joining} onClick={() => joinGroup(g.id, (S.codeDraft || '').trim())}>{S.joining ? 'Joining…' : 'Yes, this is my group'}</button>
+        {groupById(S.myGroup) ? <p class="note">This phone will move from {groupById(S.myGroup)!.name} to {g.name}.</p> : null}
+        <button class="btn primary big" disabled={S.joining} onClick={() => joinGroup(g.id, (S.codeDraft || '').trim())}>{S.joining ? 'Joining…' : isRyder(e) ? 'Yes, this is my match' : 'Yes, this is my group'}</button>
         <button class="btn big" onClick={() => go('pick')}>No, go back</button>
       </div></div></main>
     </>

@@ -62,12 +62,12 @@ export const sideName = (e: EventDoc, k: Side) => (k === 'A' ? e.sideA : e.sideB
 /** The one-line format summary under the event name. */
 export function formatLine(e: EventDoc) {
   const f = fmtOf(e);
-  const extra = f === 'team' ? ` · best ${+e.countN || 2} ${e.countMode === 'round' ? 'rounds' : 'per hole'}`
-    : f === 'shamble' ? ` · best ${+e.countN || 2} per hole`
-    : f === 'ryder' ? ` · ${sideName(e, 'A')} vs ${sideName(e, 'B')}` : '';
+  const extra = f === 'team' ? `, best ${+e.countN || 2} ${e.countMode === 'round' ? 'rounds' : 'per hole'}`
+    : f === 'shamble' ? `, best ${+e.countN || 2} per hole`
+    : f === 'ryder' ? `, ${sideName(e, 'A')} vs ${sideName(e, 'B')}` : '';
   if (splitOn(e)) {
-    const f2 = e.format2!, cnt = [f, f2].some(x => x === 'team' || x === 'shamble') ? ` · best ${+e.countN || 2} per hole` : '';
-    return `${FORMATS[f].label} → ${FORMATS[f2].label}${cnt} · 18 holes`;
+    const f2 = e.format2!, cnt = [f, f2].some(x => x === 'team' || x === 'shamble') ? `, best ${+e.countN || 2} per hole` : '';
+    return `${FORMATS[f].label} → ${FORMATS[f2].label}${cnt}, 18 holes`;
   }
-  return `${FORMATS[f].label}${extra} · ${nH(e)} holes`;
+  return `${FORMATS[f].label}${extra}, ${nH(e)} holes`;
 }

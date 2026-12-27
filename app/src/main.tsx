@@ -16,7 +16,8 @@ import { lightBand, themeVars } from './lib/look';
 import { OrgEvent } from './Org';
 import { PlayerEvent } from './Player';
 import { E, S, emit, pageReady, useApp } from './state';
-import { DemoBar, Loading, OfflineBar, Toast, Pops } from './ui';
+import { DemoBar, OfflineBar, Toast, Pops } from './ui';
+import { Loading } from './Head';
 import { HistoryPage } from './History';
 import './history.css';
 import './redesign.css';
@@ -39,7 +40,7 @@ function useLook() {
       root.style.setProperty('--' + k, v.c); root.style.setProperty('--' + k + '-on', v.on);
       root.style.setProperty('--' + k + '-edge-l', v.el); root.style.setProperty('--' + k + '-edge-d', v.ed); root.style.setProperty('--' + k + '-bar', v.bar || v.c);
     }
-    if (e) document.title = S.page === 'history' ? 'History · ' + (e.eyebrow || e.name || 'Hickey Tournament') : e.tabTitle || e.name || 'Hickey Tournament';
+    if (e) document.title = S.page === 'history' ? 'History, ' + (e.eyebrow || e.name || 'Hickey Tournament') : e.tabTitle || e.name || 'Hickey Tournament';
   }, [key]);
 }
 

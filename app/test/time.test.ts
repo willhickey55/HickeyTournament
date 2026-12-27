@@ -35,8 +35,8 @@ describe('event day', () => {
     expect(liveAt(ev, [], at('2026-10-23'))).toBe(0);
   });
   it('header chip follows the day', () => {
-    expect(chip(ev, groups, at('2026-10-20'))[0]).toMatch(/^Upcoming · Oct 23 · 12:30$/);
-    expect(chip(ev, groups, new Date('2026-10-23T09:00:00'))).toEqual(['Today · 12:30', false]);
+    expect(chip(ev, groups, at('2026-10-20'))[0]).toMatch(/^Upcoming, Oct 23, 12:30$/);
+    expect(chip(ev, groups, new Date('2026-10-23T09:00:00'))).toEqual(['Today, 12:30', false]);
     expect(chip(ev, groups, new Date('2026-10-23T12:25:00'))).toEqual(['Live', true]);
     expect(chip(ev, groups, at('2026-10-24'))).toEqual(['Final', false]);
     expect(chip({ ...ev, locked: true }, groups, at('2026-10-23'))).toEqual(['Final', false]);

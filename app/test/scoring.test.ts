@@ -144,7 +144,7 @@ describe('Ryder Cup match play', () => {
     const st = c1([...Array(16).fill('H').map((_, i) => (i < 3 ? 'B' : 'H'))]);
     expect(st).toMatchObject({ label: '3&2', final: true, lead: 'B', pb: 1, pa: 0, sub: 'Final' });
   });
-  it('marks dormie', () => { expect(c1([...Array(15).fill('H'), 'A', 'A', 'A'].slice(0, 16).map((_, i) => (i < 2 ? 'A' : 'H')))).toMatchObject({ label: '2 UP', sub: 'Thru 16 · Dormie' }); });
+  it('marks dormie', () => { expect(c1([...Array(15).fill('H'), 'A', 'A', 'A'].slice(0, 16).map((_, i) => (i < 2 ? 'A' : 'H')))).toMatchObject({ label: '2 UP', sub: 'Thru 16, Dormie' }); });
   it('a match all square after 18 is halved for ½ each', () => {
     expect(c1(Array(18).fill('H'))).toMatchObject({ label: 'Halved', final: true, pa: 0.5, pb: 0.5 });
   });
@@ -320,7 +320,7 @@ describe('Ryder Cup: matches split at the turn (Will, Oct 19)', () => {
   it('labels and cup totals with a mix of old and split matches', () => {
     const e = withDefaults({ format: 'ryder' });
     expect(cardLabel(e, card())).toBe('Four-ball'); expect(cardLabel(e, card({ layout: 'split' }))).toBe('Four-ball → Singles');
-    expect(cardLabel(e, card({ layout: 'back', mtype: 'stroke' }))).toBe('Back 9 · Stroke play');
+    expect(cardLabel(e, card({ layout: 'back', mtype: 'stroke' }))).toBe('Back 9, Stroke play');
     const g2: Group = { id: 'm2', name: 'Match 2', order: 1, mtype: 'singles', aIds: ['a1'], bIds: ['b1'] };
     const c = ctx({ format: 'ryder' }, players, [], [card({ layout: 'split' }), g2], {});
     expect(cupState(c)).toMatchObject({ n: 4, toWin: 2.5 });
@@ -430,7 +430,7 @@ describe('split format by nine for team events (Will, Oct 19)', () => {
   });
 
   it('format line', () => {
-    expect(formatLine(c.ev)).toBe('Best ball → Scramble · 18 holes');
+    expect(formatLine(c.ev)).toBe('Best ball → Scramble, 18 holes');
   });
 });
 

@@ -19,9 +19,8 @@ html:not(.exec) .band .eyebrow{font-family:var(--cond);font-size:14px;font-weigh
 .chip,.st,.pillx{font-family:var(--mono);font-weight:600;letter-spacing:.06em}
 
 /* Info boxes: white card with an ink border instead of a flat grey block */
-.lock{background:var(--surface);border:2px solid var(--ink);border-left-width:8px;padding:16px}
-.lock.turn{border-left-color:var(--band)}
-div.done{background:var(--surface);border:2px solid var(--ink);border-left-width:8px}
+.lock{background:var(--surface);border:1px solid var(--rule);padding:16px}
+div.done{background:var(--surface);border:1px solid var(--rule)}
 .confirmbox{background:var(--surface)}
 
 /* Buttons stay in the body font; a primary button turns royal on hover */
@@ -47,8 +46,6 @@ div.done{background:var(--surface);border:2px solid var(--ink);border-left-width
 .stepper .val.picked{font-family:var(--display);font-size:24px;color:var(--muted)}
 .prow.pu .who{color:var(--muted)}
 
-/* Leaderboards: your own row is marked */
-.lbrow.me{box-shadow:inset 4px 0 0 var(--royal)}
 
 /* Event: "find your group" list, the group number as a navy tile */
 .pickrow .num{background:var(--ink);color:var(--ground);padding:8px 6px 7px;font-size:34px}
@@ -62,7 +59,7 @@ div.done{background:var(--surface);border:2px solid var(--ink);border-left-width
 /* an odd one out right before the full-width "Where" spans the row, so no empty grey square */
 .facts .fact:nth-child(odd):has(+ .fact.wide){grid-column:1/-1}
 /* Your group / Your ride: your own row is marked, phone numbers look tappable */
-.ppl .r.me{background:var(--panel);box-shadow:inset 4px 0 0 var(--royal);padding-left:12px}
+.ppl .r.me{background:var(--panel);padding-left:12px}
 .ppl .r b{font-weight:700}
 .ppl .r a{border:2px solid var(--ink);padding:6px 10px;text-decoration:none;flex:none}
 .ppl .r a:hover{background:var(--ink);color:var(--ground)}

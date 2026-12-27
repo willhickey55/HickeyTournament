@@ -122,8 +122,7 @@ button.mrow:hover{background:var(--panel)}
 .band .sw.a{box-shadow:0 0 0 1.5px var(--a-edge-d)} .band .sw.b{box-shadow:0 0 0 1.5px var(--b-edge-d)}
 .confirm{border-top:2px solid var(--ink);padding-top:16px;display:flex;flex-direction:column;gap:14px}
 .confirm h2{margin:0;font-family:var(--display);font-weight:800;font-size:32px;text-transform:uppercase;line-height:1}
-.confirm .side2{border-left:6px solid var(--a);padding-left:12px;font-weight:600;font-size:17px;display:flex;flex-direction:column;box-shadow:-6px 0 0 0 transparent}
-.confirm .side2.b{border-left-color:var(--b)}
+.confirm .side2{border:1px solid var(--rule);border-radius:10px;padding:12px 14px;font-weight:600;font-size:17px;display:flex;flex-direction:column}
 .confirm .side2 small{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:600}
 
 /* Scoring view */

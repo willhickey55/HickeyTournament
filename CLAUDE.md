@@ -45,9 +45,9 @@ Read this first, then README.md.
 - Preview (example data): https://claude.ai/artifact/1fgg4zd88MTeVmzN3BZw3g
 - Crosswinds (Nov 26): the tournament is always at Crosswinds Golf Club (Plymouth, MA), 27 holes in three nines (Jones,
   Ouimet, Zaharias, par 36 each). `lib/courses.ts` (pars from Will's will-golf-stats course doc) + `CrosswindsPick` at the
-  top of Settings → Round: pick the front and back nine on the day, course name ("Crosswinds · Jones / Ouimet") and pars
+  top of Settings → Round: pick the front and back nine on the day, course name ("Crosswinds, Jones / Ouimet"; see Plain words) and pars
   fill in. Default course "Crosswinds Golf Club" with nothing picked. Tapping a picked nine un-picks it (Will, Nov 26):
-  its holes keep their pars; "Crosswinds · back nine X" when only the back is picked. History editor suggests the six routes.
+  its holes keep their pars; "Crosswinds, back nine X" when only the back is picked. History editor suggests the six routes.
 
 ## Redesign (Nov 26; LIVE: PR #1 merged Nov 26 ~9:06 PM with Will's OK, branch `redesign` can be deleted; draft canvas https://claude.ai/artifact/Qjt7MCWX4VHWeEJocyB3dG)
 - Will's picks: white page, logo's navy (#13233f) for text/buttons/cards, light gray fills (#f4f4f4), NO green outside the
@@ -70,3 +70,22 @@ Read this first, then README.md.
 - Laptop layout (Will, Nov 26): >=1024px the live page is a grid (`.pl-grid` in Player.tsx / redesign.css): header, your
   team card + scorecard and last year's champions on the left (360px), leaderboard on the right. `main` and its `.wrap`
   are display:contents there. Phones unchanged (one column).
+
+## Plain words (Dec 26; branch `plain-words`, NOT live until Will OKs the PR)
+Ported by hand from unh-golf events-app (4d3213d, bd37422, 94999e2), in this site's own look. No rules, saved-data or scoring changes.
+- No middle dots anywhere people see text. New course names save as "Crosswinds, Jones / Ouimet". `ninesOf()` reads both that
+  and the old "Crosswinds · Jones / Ouimet"; `courseText()` shows old names without the dot. Saved data is never rewritten
+  (editing a History year keeps its old course string unless the course box changes). A typed "Crosswinds Golf Club, Plymouth" is not a pick.
+- No colored stripes on the left of boxes: thin border or light gray fill, warnings in red text.
+- Labels are normal words, 13px or bigger, exec too ("Plain words" block at the end of redesign.css). "Not started", never a dash.
+  Headings say Total / Points / Strokes. A team's players aren't listed again under its name. Help text is one short line; keep real warnings.
+- Find-your-group card = `FindCard` (title + one button). Claim button: "Keep score for this group".
+- Loading (`Loading` in Head.tsx) uses the live page's grid, logo and rows. `noteCard()` remembers the team card's height on
+  the phone (localStorage `hickey:cardHeight`) so the leaderboard doesn't move when the page loads.
+- Exec: slim header in Org.tsx (name, History, Player view, tabs); `SubHead`, `Flip` (whole-row switch) and `Act` (tap row) in ui.tsx, styles `.xh` / `.x-*`.
+  Board: scoring switch (or a "Scoring is locked" link to Settings), leaderboard switch, "Share and save" list. Turning the leaderboard on saves
+  visibility 'live' up to and on the event day, 'published' after. The Scores tab stays (scramble fixes happen there).
+  Ryder Cup screens got only the wording, dot and stripe fixes.
+- Stroke boxes (`table.sc`, `.pars` number inputs) have no side padding: it hid the numbers on phones.
+- `lightonly.ts`: preview builds ignore dark mode. The live build doesn't use it.
+- Running text is Archivo and navy now (it was falling back to the phone's own font in black, because `body` can't see #app's variables).

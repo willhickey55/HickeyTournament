@@ -42,8 +42,8 @@ describe('scoring screen words', () => {
     expect(sideHole(c, 'm', ['a'], 1)).toBe(4);
     expect(sideHole(c, 'm', ['a'], 3)).toBe(null);
     const sp: Group = { id: 's', name: 'S', mtype: 'fourball', layout: 'split', aIds: ['a1', 'a2'], bIds: ['b1', 'b2'] };
-    expect(pointsWords(mstatus(ctx({ format: 'ryder' }, [], [], [sp], { s: { holes: run('AHA') } }), sp))).toEqual({ big: '1 – 0', sub: 'Points · thru 3' });
-    expect(pointsWords(mstatus(ctx({ format: 'ryder' }, [], [], [sp], {}), sp)).sub).toBe('Points · not started');
+    expect(pointsWords(mstatus(ctx({ format: 'ryder' }, [], [], [sp], { s: { holes: run('AHA') } }), sp))).toEqual({ big: '1 – 0', sub: 'Points, thru 3' });
+    expect(pointsWords(mstatus(ctx({ format: 'ryder' }, [], [], [sp], {}), sp)).sub).toBe('Points, not started');
   });
   it('finds the counting scores for a team on a hole', () => {
     const ps: Player[] = ['a', 'b', 'c', 'd'].map(id => ({ id, name: id, teamId: 't' }));

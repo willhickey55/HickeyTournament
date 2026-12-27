@@ -38,11 +38,11 @@ export function matchWords(st: MatchStatus, stroke: boolean, who: (k: Side) => s
   return { big: st.lead ? `${who(st.lead)} ${up} up` : 'All square', sub: `thru ${st.thru}`, dormie: !!st.lead && up === left && left > 0, up, left };
 }
 
-/** A card with several matches: the points, "1 – 0", with "Points · thru 9" / "Points · final". */
+/** A card with several matches: the points, "1 – 0", with "Points, thru 9" / "Points, final". */
 export function pointsWords(st: MatchStatus): { big: string; sub: string } {
-  if (st.sub === 'Not started') return { big: '0 – 0', sub: 'Points · not started' };
+  if (st.sub === 'Not started') return { big: '0 – 0', sub: 'Points, not started' };
   const a = st.final ? st.pa : st.ja, b = st.final ? st.pb : st.jb;
-  return { big: `${fmtPts(a)} – ${fmtPts(b)}`, sub: st.final ? 'Points · final' : `Points · thru ${st.thru}` };
+  return { big: `${fmtPts(a)} – ${fmtPts(b)}`, sub: st.final ? 'Points, final' : `Points, thru ${st.thru}` };
 }
 
 /** Stroke-play contest on a match card: each side's strokes over the holes played so far (every player in). */

@@ -1,6 +1,7 @@
 /* Results pictures: a card of the Ryder Cup, or a leaderboard card for every other format.
    For Instagram, group chats, and posting results on the home page after the event is erased.
    Also the pairings picture (who plays with whom, tee times), for the team chat before the event. */
+import { courseText } from './lib/courses';
 import { FORMATS, MTYPES, SW, fmtOf, formatLine, isRyder, isTeam, oneBall, playerBall, sideName, splitOn } from './lib/event';
 import { cleanHex, onColor } from './lib/look';
 import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, cupState, fmtPar, fmtPts, individualRows, layoutOf, mPlayers, namesOf, playersIn, roundOf, skinsRows, teamRows, unitsIn, type Row } from './lib/scoring';
@@ -37,7 +38,7 @@ async function cupImage(box = 1350, W = 1080) {
   if (src) { try { const img = new Image(); img.src = src; await img.decode(); const h = 120, w = img.width * h / img.height; x.drawImage(img, P, P, w, h); tx = P + Math.min(w, 160) + 20; } catch (_) { /* no picture */ } }
   txt((e.eyebrow || '').toUpperCase(), tx, P + 44, '700 #px ' + T, 28, W - tx - P, '#bbbcbc');
   txt(String(e.name || 'The Hickey Tournament').toUpperCase(), tx, P + 112, '900 #px ' + D, 72, W - tx - P, '#ffffff');
-  txt([fmtDate(e.date), e.course].filter(Boolean).join(' · '), P, P + 190, '500 #px ' + T, 30, W - P * 2, '#bbbcbc');
+  txt([fmtDate(e.date), courseText(e.course)].filter(Boolean).join(', '), P, P + 190, '500 #px ' + T, 30, W - P * 2, '#bbbcbc');
   // score
   let y = P + 250; x.fillStyle = 'rgba(187,188,188,.45)'; x.fillRect(P, y, W - P * 2, 3); y += 40;
   const half = (W - P * 2) / 2 - 60;
@@ -54,7 +55,7 @@ async function cupImage(box = 1350, W = 1080) {
   x.fillStyle = col('A'); x.fillRect(P, y, bw * pct(c.A), 22); x.fillStyle = col('B'); x.fillRect(P + bw - bw * pct(c.B), y, bw * pct(c.B), 22);
   x.fillStyle = '#ffffff'; x.fillRect(W / 2 - 2, y - 6, 4, 34); y += big ? 115 : 90;
   const team = (n: string) => (/^team\b/i.test(n) ? n : 'Team ' + n);
-  const head = c.winner ? team(sideName(e, c.winner)).toUpperCase() + ' WINS' : c.halved ? 'THE CUP IS HALVED' : 'LIVE · ' + (c.n ? fmtPts(c.toWin) + ' TO WIN' : '');
+  const head = c.winner ? team(sideName(e, c.winner)).toUpperCase() + ' WINS' : c.halved ? 'THE CUP IS HALVED' : 'LIVE' + (c.n ? ', ' + fmtPts(c.toWin) + ' TO WIN' : '');
   txt(head, W / 2, y, '900 #px ' + D, 64, W - P * 2, '#ffffff', 'center'); y += 45;
   // each match: partners stacked one per line on each side, result in the middle
   const rh = Math.round(104 * d);
@@ -70,11 +71,11 @@ async function cupImage(box = 1350, W = 1080) {
     };
     side('A', P, 'left', wa, wb); side('B', W - P, 'right', wb, wa);
     const fs = Math.min(30 * f, rh * 0.36), bh = Math.min(60 * f, rh * 0.6);
-    const lab = st.thru ? st.label : '—', lc = st.lead ? col(st.lead) : 'rgba(255,255,255,.2)';
+    const lab = st.thru ? st.label : 'Not started', lc = st.lead ? col(st.lead) : 'rgba(255,255,255,.2)';
     x.fillStyle = st.lead ? lc : 'rgba(255,255,255,.15)'; x.fillRect(W / 2 - 90, mid - bh / 2, 180, bh);
     const dark = st.lead && ['#ffffff', '#bbbcbc'].includes(lc.toLowerCase());
     txt(lab, W / 2, mid + fs * 0.4, '800 #px ' + D, fs * 1.25, 160, dark ? '#041e42' : '#ffffff', 'center');
-    if (ct.part !== 'all') txt(PARTS[ct.part].toUpperCase() + ' · ' + MTYPES[ct.type].toUpperCase(), W / 2, mid - bh / 2 - 8, '700 #px ' + T, 16, 220, 'rgba(187,188,188,.85)', 'center');
+    if (ct.part !== 'all') txt(PARTS[ct.part].toUpperCase() + ', ' + MTYPES[ct.type].toUpperCase(), W / 2, mid - bh / 2 - 8, '700 #px ' + T, 16, 220, 'rgba(187,188,188,.85)', 'center');
   });
   txt(SITE.replace(/^https?:\/\//, ''), W / 2, hC - 56, '700 #px ' + T, 30, 600, '#bbbcbc', 'center');
   x.restore();
@@ -123,7 +124,7 @@ async function boardImage(box = 1350, W = 1080) {
   if (src) { try { const img = new Image(); img.src = src; await img.decode(); const h = 120, w = img.width * h / img.height; x.drawImage(img, P, P, w, h); tx = P + Math.min(w, 160) + 20; } catch (_) { /* no picture */ } }
   txt((e.eyebrow || '').toUpperCase(), tx, P + 44, '700 #px ' + T, 28, W - tx - P, '#bbbcbc');
   txt(String(e.name || 'Results').toUpperCase(), tx, P + 112, '900 #px ' + D, 72, W - tx - P, '#ffffff');
-  txt([fmtDate(e.date), e.course].filter(Boolean).join(' · '), P, P + 190, '500 #px ' + T, 30, W - P * 2, '#bbbcbc');
+  txt([fmtDate(e.date), courseText(e.course)].filter(Boolean).join(', '), P, P + 190, '500 #px ' + T, 30, W - P * 2, '#bbbcbc');
   txt(formatLine(e).toUpperCase(), P, P + 232, '700 #px ' + T, 24, W - P * 2, '#bbbcbc');
   const final = e.locked || dayPhase(e) === 'after' || blocks.every(b => b.rows.length && b.rows.every(r => r.done));
   let y = P + 262; x.fillStyle = 'rgba(187,188,188,.45)'; x.fillRect(P, y, W - P * 2, 3); y += 70;
@@ -135,7 +136,7 @@ async function boardImage(box = 1350, W = 1080) {
     b.rows.forEach((r, i) => {
       const top = y + i * RH; x.fillStyle = 'rgba(187,188,188,.3)'; x.fillRect(P, top, W - P * 2, 2);
       const first = r.pos === 1, mid = top + RH / 2;
-      const sub = b.kind === 'team' && (!oneBall(e) || splitOn(e)) ? S.players.filter(p => p.teamId === r.u.id).map(p => p.name).join(', ') + (r.nines ? ` · F ${fmtPar(r.nines[0])}, B ${fmtPar(r.nines[1])}` : '') : '';
+      const sub = b.kind === 'team' && r.nines ? `Front ${fmtPar(r.nines[0])}, back ${fmtPar(r.nines[1])}` : ''; // the name is already the players
       txt((r.tie ? 'T' : '') + r.pos, P, mid + 14 * fz, '900 #px ' + D, 42 * fz, 90, first ? '#ffffff' : '#bbbcbc');
       txt(r.u.name, P + 110, sub ? mid - 2 * fz : mid + 11 * fz, (first ? '700' : '600') + ' #px ' + T, 32 * fz, W - P * 2 - 110 - 280, '#ffffff');
       if (sub) txt(sub, P + 110, mid + 26 * fz, '500 #px ' + T, 22 * fz, W - P * 2 - 110 - 280, '#bbbcbc');
@@ -162,13 +163,13 @@ async function pairingsImage(withCodes: boolean, box = 1350, W = 1080) {
   // what each row shows: a label, the tee time / hole / code on the right, and the names
   const rows = gs.map((g, i) => {
     const head = multi && (i === 0 || roundOf(gs[i - 1]) !== roundOf(g)) ? 'ROUND ' + roundOf(g) : '';
-    const where = [g.tee ? String(g.tee).trim() : '', (g.start || 1) > 1 ? 'Hole ' + g.start : ''].filter(Boolean).join(' · ');
+    const where = [g.tee ? String(g.tee).trim() : '', (g.start || 1) > 1 ? 'Hole ' + g.start : ''].filter(Boolean).join(', ');
     const code = withCodes && e.codes && S.codes[g.id] ? 'Code ' + S.codes[g.id] : '';
     if (ryder) {
       const A = mPlayers(c, g, 'A').map(p => p.name), B = mPlayers(c, g, 'B').map(p => p.name), cts = contestsOf(e, g);
       // a match split at the turn: say who plays whom on the back nine
-      const back = layoutOf(e, g) === 'split' ? 'Back 9 ' + MTYPES[cts[1].type].toLowerCase() + ': ' + cts.slice(1).map(ct => `${namesOf(c, ct.a)} v ${namesOf(c, ct.b)}`).join(' · ') : '';
-      return { head, label: `Match ${num.get(g.id)} · ${cardLabel(e, g)}`, where, code, A: A.length ? A : ['TBD'], B: B.length ? B : ['TBD'], names: [] as string[], back };
+      const back = layoutOf(e, g) === 'split' ? 'Back 9 ' + MTYPES[cts[1].type].toLowerCase() + ': ' + cts.slice(1).map(ct => `${namesOf(c, ct.a)} v ${namesOf(c, ct.b)}`).join(', ') : '';
+      return { head, label: `Match ${num.get(g.id)}, ${cardLabel(e, g)}`, where, code, A: A.length ? A : ['TBD'], B: B.length ? B : ['TBD'], names: [] as string[], back };
     }
     const names = (oneBall(e) && !splitOn(e) ? unitsIn(c, g.id) : playersIn(c, g.id)).map(u => u.name);
     return { head, label: g.name || 'Group ' + (i + 1), where, code, A: [], B: [], names: names.length ? names : ['No players yet'], back: '' };
@@ -194,7 +195,7 @@ async function pairingsImage(withCodes: boolean, box = 1350, W = 1080) {
   if (src) { try { const img = new Image(); img.src = src; await img.decode(); const h = 120, w = img.width * h / img.height; x.drawImage(img, P, P, w, h); tx = P + Math.min(w, 160) + 20; } catch (_) { /* no picture */ } }
   txt((e.eyebrow || '').toUpperCase(), tx, P + 44, '700 #px ' + T, 28, W - tx - P, '#bbbcbc');
   txt(String(e.name || 'Team event').toUpperCase(), tx, P + 112, '900 #px ' + D, 72, W - tx - P, '#ffffff');
-  txt([fmtDate(e.date), e.course].filter(Boolean).join(' · '), P, P + 190, '500 #px ' + T, 30, W - P * 2, '#bbbcbc');
+  txt([fmtDate(e.date), courseText(e.course)].filter(Boolean).join(', '), P, P + 190, '500 #px ' + T, 30, W - P * 2, '#bbbcbc');
   if (ryder) {
     // the two sides with their colors
     const half = (W - P * 2) / 2 - 40;
@@ -211,7 +212,7 @@ async function pairingsImage(withCodes: boolean, box = 1350, W = 1080) {
     if (r.head) { txt(r.head, P, y + 62 * d, '900 #px ' + D, 44 * f, W - P * 2, '#ffffff'); y += hd; }
     x.fillStyle = 'rgba(187,188,188,.3)'; x.fillRect(P, y, W - P * 2, 2);
     // top line: label on the left; tee time (big) and code on the right
-    const right = [r.where, r.code].filter(Boolean).join(' · ');
+    const right = [r.where, r.code].filter(Boolean).join(', ');
     txt(r.label.toUpperCase(), P, y + 46 * d, '700 #px ' + T, 24 * f, W - P * 2 - 420, '#bbbcbc');
     if (right) txt(right, W - P, y + 50 * d, '800 #px ' + D, 40 * f, 400, '#ffffff', 'right');
     const top = y + 108 * d, lh = 44 * d;
@@ -241,7 +242,7 @@ export function shareCup() { return shareCard(cupImage, 'Hickey Tournament'); }
 export function sharePairings(withCodes = false) {
   if (!S.groups.length) { toast(isRyder(E()) ? 'Add matches first' : 'Add groups first'); return; }
   return shareCard((h, w) => pairingsImage(withCodes, h, w), 'pairings', 'pairings',
-    withCodes ? 'This picture has the join codes, so only send it to the team.' : 'Post it in the team chat so everyone knows who they’re playing with and when.');
+    withCodes ? 'This picture has the join codes, so only send it to players.' : '');
 }
 
 /* Instagram sizes (Will, Oct 23: the pictures grew taller than Instagram allows, so it cropped them).
@@ -268,7 +269,7 @@ export function fitCard(card: HTMLCanvasElement, z: Size) {
   return out;
 }
 
-async function shareCard(make: (box: number, w: number) => Promise<HTMLCanvasElement>, fallbackTitle: string, suffix = '', tip = 'To keep the results on the home page, add this picture to an announcement there.', z: Size = savedSize()): Promise<void> {
+async function shareCard(make: (box: number, w: number) => Promise<HTMLCanvasElement>, fallbackTitle: string, suffix = '', tip = '', z: Size = savedSize()): Promise<void> {
   let cv: HTMLCanvasElement;
   const sz = SIZES[z];
   const box = sz.h - sz.top - sz.bottom;
@@ -293,7 +294,7 @@ async function shareCard(make: (box: number, w: number) => Promise<HTMLCanvasEle
   if (canShare) { const b = document.createElement('button'); b.className = 'btn primary'; b.dataset.s = 'share'; b.textContent = 'Share'; row.appendChild(b); }
   const a = document.createElement('a'); a.className = 'btn' + (canShare ? '' : ' primary'); a.href = url; a.download = name; a.textContent = 'Save image'; row.appendChild(a);
   const close = document.createElement('button'); close.className = 'btn'; close.dataset.s = 'close'; close.textContent = 'Close'; row.appendChild(close);
-  const note = document.createElement('p'); note.className = 'note'; note.textContent = (canShare ? 'Share sends it straight to Instagram, Messages and more. ' : 'On a phone, you can also press and hold the image to save it. ') + tip;
+  const note = document.createElement('p'); note.className = 'note'; note.textContent = (canShare ? '' : 'On a phone, press and hold the picture to save it. ') + tip;
   sheet.append(seg, img, row, note); el.appendChild(sheet);
   const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { el.remove(); document.removeEventListener('keydown', onKey); } };
   el.addEventListener('click', ev => {

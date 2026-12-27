@@ -14,13 +14,20 @@ export const HICKEY_LOGO = hickeyLogo;
 export function Header({ children }: { children: ComponentChildren }) {
   return <header class="band"><div class="wrap">{children}</div></header>;
 }
-export function Headline({ title, e }: { title: string; e?: Pick<EventDoc, 'logo' | 'logoImg'> }) {
-  const src = logoOf(e || {});
-  return <div class="headline">{src ? <img src={src} alt="" /> : null}<h1 class="evname">{title}</h1></div>;
+export function Back({ label, onClick }: { label: string; onClick: () => void }) {
+  return <div class="toprow"><button class="back" onClick={() => { S.err = ''; onClick(); }}>{label}</button></div>;
 }
-export function Back({ label, onClick, eyebrow }: { label: string; onClick: () => void; eyebrow: string }) {
-  return <div class="toprow"><button class="back" onClick={() => { S.err = ''; onClick(); }}>{label}</button><div class="eyebrow">{eyebrow}</div></div>;
+
+/* ---------- exec screens ---------- */
+/** The top of a screen the exec opened from a list: a plain way back, the title, one line under it. */
+export function SubHead({ back, onBack, title, children }: { back: string; onBack: () => void; title: string; children?: ComponentChildren }) {
+  return <header class="xh xh-sub"><div class="wrap"><button type="button" class="xh-link" onClick={onBack}>← {back}</button><h1>{title}</h1>{children ? <p>{children}</p> : null}</div></header>;
 }
+/** A row that does something when tapped. */
+export const Act = ({ onClick, children }: { onClick: () => void; children: ComponentChildren }) => <button type="button" class="x-row" onClick={onClick}><span>{children}</span><i aria-hidden="true">›</i></button>;
+/** A switch where the whole row flips it, and the words say what's true right now. */
+export const Flip = ({ on, label, note, onClick }: { on: boolean; label: string; note: string; onClick: () => void }) =>
+  <button type="button" class="x-sw" role="switch" aria-checked={on} onClick={onClick}><span><b>{label}</b><small>{note}</small></span><i class={'switch' + (on ? ' on' : '')} aria-hidden="true" /></button>;
 
 /** A button that needs a second tap (anything that deletes or resets). */
 export function Confirm({ id, label, again, onYes, cls, disabled }: { id: string; label: string; again?: string; onYes: () => void; cls?: string; disabled?: boolean }) {
@@ -47,18 +54,6 @@ export function Seg<T extends string | number>({ value, opts, onPick }: { value:
   return <div class="seg2" role="group">{opts.map(([v, l]) => <button type="button" aria-pressed={String(value) === String(v)} class={String(value) === String(v) ? 'on' : ''} onClick={() => onPick(v)}>{l}</button>)}</div>;
 }
 
-/** First load: a plain header and grey placeholders until the event arrives (see pageReady in state.ts). */
-export function Loading() {
-  return (
-    <>
-      <Header><div class="toprow"><span class="skel" style="width:90px;height:11px" /></div>
-        <div class="headline"><span class="skel" style="width:min(70%,320px);height:30px" /></div>
-        <span class="skel" style="width:min(55%,240px);height:13px" /></Header>
-      <main><div class="wrap"><div class="skpage" role="status" aria-label="Loading"><span class="sk big" /><span class="sk title" /><span class="sk row" /><span class="sk row" /><span class="sk row" /></div></div></main>
-    </>
-  );
-}
-
 export function Toast() { return <div class="toast" hidden={!S.toast} role="status" aria-live="polite">{S.toast}</div>; }
 /** Live pop-ups on the board (lib/pops.ts): newest at the bottom, gone after 6 seconds, tap to close. */
 export function Pops() {
@@ -68,7 +63,7 @@ export function Pops() {
 export function OfflineBar() {
   if (S.online) return null;
   return <div class="offline"><div class="wrap">{S.noDisk
-    ? 'No signal. Scores will send when signal comes back, but this browser can’t keep them if the page closes: keep this page open.'
+    ? 'No signal. Keep this page open: this browser can’t save your scores until signal comes back.'
     : 'No signal. Keep scoring: scores are saved on this phone and send when signal comes back.'}</div></div>;
 }
 export function DemoBar() {
@@ -158,7 +153,7 @@ export function Picker({ id, label, value, opts, blank, placeholder, hidden, hid
           {!shown.length ? <p class="note pnone">{words.length ? `Nobody matches “${q.trim()}”.` : none || 'Nobody left to pick.'}</p> : null}
         </div>
         {hidden?.length ? <details class="pnote"><summary>{hidden.length} {hidden.length === 1 ? 'player' : 'players'} hidden: {hiddenWhy || 'already picked'}</summary>
-          <ul>{hidden.map(o => <li>{o.name}{o.sub ? <small> · {o.sub}</small> : null}</li>)}</ul></details> : null}
+          <ul>{hidden.map(o => <li>{o.name}{o.sub ? <small> ({o.sub})</small> : null}</li>)}</ul></details> : null}
       </Drawer> : null}
     </>
   );

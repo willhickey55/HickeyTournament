@@ -19,8 +19,8 @@ export function boardSnap(c: Ctx): BoardSnap {
       if (!st.thru && !st.final) { out['m:' + g.id] = { sig: '-', text: '' }; return; }
       const side = (k: 'A' | 'B') => mPlayers(c, g, k).map(p => last(p.name)).join(' & ') || sideName(e, k);
       const text = st.final
-        ? (st.lead ? `${n} final · ${side(st.lead)} win ${st.label}` : `${n} halved`)
-        : (st.lead ? `${n} · ${side(st.lead)} ${st.label}` : `${n} · all square`);
+        ? (st.lead ? `${n} final: ${side(st.lead)} win ${st.label}` : `${n} halved`)
+        : (st.lead ? `${n}: ${side(st.lead)} ${st.label}` : `${n}: all square`);
       // The sig only changes when the result does (a hole won, the match ends): a halved hole leaves lead and margin
       // as they were, so it never pops up.
       out['m:' + g.id] = { sig: [st.lead || '', st.label, st.final ? 1 : 0].join('|'), text, side: st.lead || undefined };
@@ -31,8 +31,8 @@ export function boardSnap(c: Ctx): BoardSnap {
   const rows = isTeam(e) ? teamRows(c) : individualRows(c), top = rows.filter(r => r.pos === 1);
   if (!top.length) return out;
   const sc = fmtOf(e) === 'stableford' ? `${top[0].pts} pts` : fmtPar(top[0].rel), names = top.map(r => r.u.name);
-  const text = top.length === 1 ? `New leader · ${names[0]} ${sc}`
-    : top.length <= 3 ? `Tied for the lead · ${names.join(', ')} ${sc}` : `${top.length} tied for the lead at ${sc}`;
+  const text = top.length === 1 ? `New leader: ${names[0]} ${sc}`
+    : top.length <= 3 ? `Tied for the lead: ${names.join(', ')} ${sc}` : `${top.length} tied for the lead at ${sc}`;
   out.lead = { sig: top.map(r => r.u.id).sort().join(','), text };
   return out;
 }
@@ -43,6 +43,6 @@ export function boardSnap(c: Ctx): BoardSnap {
 export function boardPops(prev: BoardSnap | null, next: BoardSnap, skip?: (key: string) => boolean): Pop[] {
   if (!prev) return [];
   const ch = Object.keys(next).filter(k => prev[k] && prev[k].sig !== '-' && prev[k].sig !== next[k].sig && next[k].text && !(skip && skip(k)));
-  if (ch.length > 3) return [{ text: `Board caught up · ${ch.length} matches changed` }];
+  if (ch.length > 3) return [{ text: `Board caught up: ${ch.length} matches changed` }];
   return ch.map(k => next[k].side ? { text: next[k].text, side: next[k].side } : { text: next[k].text });
 }

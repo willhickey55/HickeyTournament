@@ -26,7 +26,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .save-status{display:flex;flex-direction:column;gap:6px;margin:0}
 .save-status:empty{display:none}
 .save-status p{margin:0;padding:8px 12px;background:var(--control-panel);border-radius:6px;line-height:1.5}
-.save-status .err{background:#fff0f2;color:#8b1830;border-left:3px solid #9e1b32}
+.save-status .err{background:#fff0f2;color:#8b1830;font-weight:600}
 .save-status small{display:block}.sendline.ok{color:#245e3b}.sendline.wait{color:#66500c}
 .holebar{padding-block:20px}.prow{padding-block:16px}.who{line-height:1.5}
 .undo-score{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#eef3fb;border:1px solid #c9d8f0;border-radius:6px;padding:8px 12px;margin:0}
@@ -45,7 +45,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .steps li{padding-block:14px}.steps .n{border-radius:6px}
 .results-columns,.results-columns>section,.results-columns>aside{display:flex;flex-direction:column;gap:14px;min-width:0}.results-columns .list{border:0;display:flex;flex-direction:column;gap:14px}
 .results-columns .mrow{border:1px solid #cbd4e0;border-radius:6px;padding:18px 14px;background:#fff;box-shadow:0 2px 5px #041e4208}
-.results-columns .mrow.mine{border-left:4px solid var(--royal)}.results-columns .clines{margin-top:16px;padding-top:10px;border-top:1px solid #dce3ec}
+.results-columns .clines{margin-top:16px;padding-top:10px;border-top:1px solid #dce3ec}
 .results-columns .cline{padding-block:9px;gap:12px}.results-columns .cstat{min-width:100px;max-width:180px}.results-columns .cstat .sub{white-space:normal;font-size:12px;text-transform:none;letter-spacing:0;text-align:right}
 .results-columns .pair{font-size:15px;line-height:1.5}.results-columns .lb{border:1px solid #cbd4e0;border-radius:6px;overflow:hidden}.results-columns .lbrow.head{background:#edf2f8}
 /* Card look on the league and tryouts boards (Will, Oct 29: the event board's rounded cards and calmer type "look REALLY
@@ -53,7 +53,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
    (exec screens stay plain). */
 html:not(.exec) .bm2{border:1px solid #cbd4e0;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 2px 5px #041e4208}
 html:not(.exec) .bm2.done,html:not(.exec) .bm2.islive{border-color:#cbd4e0}
-html:not(.exec) .bm2.mine{border-left:4px solid var(--royal);box-shadow:0 2px 5px #041e4208}
 html:not(.exec) .bm2:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 8px 18px #041e4218}
 html:not(.exec) .bt2{padding-block:10px}
 html:not(.exec) .bfoot{font-family:var(--cond);font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;padding:8px 12px;border-top-color:#dce3ec}
@@ -65,7 +64,6 @@ html:not(.exec) .poolhead{background:#edf2f8;color:var(--ink);border-bottom:1px 
 html:not(.exec) .poolhead small{color:var(--muted)}
 html:not(.exec) .ptable{border:0}
 html:not(.exec) .prow2{border-top-color:#dce3ec}
-html:not(.exec) .prow2.q::before{width:4px;background:var(--royal)}
 html:not(.exec) .prow2.me{background:#f5f8fc}
 html:not(.exec) .bt2 .tn,html:not(.exec) .prow2 .who{line-height:1.45}
 html:not(.exec) .bt2 .tn > span,html:not(.exec) .prow2 .who b{font-weight:600}
@@ -74,8 +72,7 @@ html:not(.exec) .bt2.win .res{font-size:20px}
 html:not(.exec) .week > .note{margin-top:12px}
 /* Round 2 (Will, Oct 29): the cards around the boards and the score entry controls get the same corners. Bogey squares
    and birdie circles on the score stay as they are (they're golf-card marks). */
-html:not(.exec) .lock,html:not(.exec) div.done{border:1px solid #cbd4e0;border-left:5px solid var(--ink);border-radius:6px;box-shadow:0 2px 5px #041e4208}
-html:not(.exec) .lock.turn{border-left-color:var(--band)}
+html:not(.exec) .lock,html:not(.exec) div.done{border:1px solid #cbd4e0;border-radius:6px;box-shadow:0 2px 5px #041e4208}
 html:not(.exec) .stepper button{border-radius:6px}
 html:not(.exec) .stepper .val.empty::before{border-radius:6px}
 html:not(.exec) .holebar .nav{border-radius:6px}

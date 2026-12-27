@@ -1,33 +1,17 @@
 import type { ComponentChildren } from 'preact';
-/* The event header, leaderboards, Ryder Cup board and scorecards (shared by the player and exec views). */
+/* Leaderboards, Ryder Cup board and scorecards (shared by the player and exec views). */
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { shareCup } from './share';
-import { FORMATS, MTYPES, fmtOf, formatLine, isRyder, isTeam, nH, oneBall, parOf, playerBall, sideName, splitOn, teamBall } from './lib/event';
+import { MTYPES, fmtOf, isRyder, isTeam, nH, oneBall, parOf, playerBall, sideName, splitOn, teamBall } from './lib/event';
 import {
   PARTS, byRound, cardLabel, contestStatus, contestsOf, cupState, fmtPar, fmtPts, individualRows, line, mPlayers, mstatus, namesOf, outsRows, playerPoints, playersIn, recordOf, roundOf, skinsRows, teamRows, unitsIn, ownHoles,
   type CupState, type Line, type MatchStatus, type Row,
 } from './lib/scoring';
-import { chip, dayPhase, fmtDate, fmtWhen, liveNow, noMatchMsg, revealed } from './lib/time';
+import { dayPhase, fmtWhen, liveNow, noMatchMsg, revealed } from './lib/time';
 import type { Group, Unit } from './lib/types';
 import { reconnectNow } from './actions';
 import { C, E, S, emit, teamById, toast } from './state';
-import { Headline, Lock, SecHead, ViewSwitch } from './ui';
-
-/* ---------- header ---------- */
-/** preview: what players see (used on the Look tab). */
-export function EventBand({ preview }: { preview?: boolean }) {
-  const e = E(), meta = [fmtDate(e.date), e.course].filter(Boolean).join(' · ');
-  const [txt, on] = chip(e, S.groups);
-  return (
-    <>
-      <div class="toprow"><div class="eyebrow">{S.org && !preview ? 'Exec' : (e.eyebrow || '')}</div>
-        <span class="hdr-r">{preview ? null : <ViewSwitch />}<span class={'chip' + (on ? ' on' : '')}>{txt}</span></span></div>
-      <Headline title={e.name} e={e} />
-      {e.tagline ? <p class="meta tagline">{e.tagline}</p> : null}
-      <p class="fmtline">{formatLine(e)}{meta ? ' · ' + meta : ''}</p>
-    </>
-  );
-}
+import { Lock, SecHead } from './ui';
 
 /* ---------- leaderboards ---------- */
 /** Under the leaderboard on event day (Will, Oct 28): is this page live, and when did the last update come in? */
@@ -48,14 +32,14 @@ export function CupRest({ orgView }: { orgView: boolean }) {
   const e = E(), done = cupState(C()).allFinal;
   // once every match is final there's nothing projected any more, so that sentence goes (Will, Oct 28)
   return <div class="results-columns"><section><SecHead title="Matches" /><MatchList orgView={orgView} />
-    <p class="note">{S.groups.every(g => contestsOf(e, g).every(ct => ct.pts === 1)) ? '1 point per match won, ½ for a halved match.' : 'A match won earns its points, a halved match half of them.'}{done ? '' : ' Projected totals count every match as it stands right now.'}</p>
+    <p class="note">{S.groups.every(g => contestsOf(e, g).every(ct => ct.pts === 1)) ? 'A win is 1 point, a halved match ½.' : 'A win earns the match’s points, a halved match half of them.'}{done ? '' : ' Projected counts every match as it stands now.'}</p>
     </section><aside><PointsBoard /></aside></div>;
 }
 
 export function Boards({ orgView }: { orgView: boolean }) {
   const e = E(), c = C(), f = fmtOf(e);
   if (!orgView && !revealed(e)) {
-    return <><SecHead title="Leaderboard" /><Lock title="Leaderboard hidden">{e.visibility === 'scheduled' && e.revealAt ? `Results post ${fmtWhen(e.revealAt)}.` : 'Results will be posted when the event is completed.'}</Lock></>;
+    return <><SecHead title="Leaderboard" /><Lock title="Hidden for now">{e.visibility === 'scheduled' && e.revealAt ? `Results post ${fmtWhen(e.revealAt)}.` : 'Results go up when the round is over.'}</Lock></>;
   }
   const show = orgView ? 'full' : e.show;
   if (isRyder(e)) {
@@ -83,7 +67,7 @@ function BoardTable({ rows, outs, show, orgView, kind }: { rows: Row[]; outs: Li
   if (!rows.length && !outs.length) return <Lock title="No scores yet">Scores appear here as groups enter them.</Lock>;
   const c = C(), e = E();
   const myIds = new Set(S.myGroup ? [...playersIn(c, S.myGroup).map(p => p.id), ...unitsIn(c, S.myGroup).map(u => u.id), ...playersIn(c, S.myGroup).map(p => p.teamId).filter(Boolean) as string[]] : []);
-  const simple = show === 'positions' && !orgView;
+  const simple = show === 'positions' && !orgView, pt = kind === 'pts' ? ' pt' : ''; // pt: wider columns for "Points" and "Strokes"
   const editable = (orgView && kind !== 'team') || (orgView && teamBall(e));
   const edAttrs = (id: string) => ({ role: 'button' as const, tabIndex: 0, style: 'cursor:pointer', onClick: () => edit(id), onKeyDown: (ev: KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); edit(id); } } });
   const sub = (r: Row) => {
@@ -97,18 +81,19 @@ function BoardTable({ rows, outs, show, orgView, kind }: { rows: Row[]; outs: Li
   return (
     <div class="lb">
       {simple ? <div class="lbrow simple head"><span>Pos</span><span>{kind === 'team' ? 'Team' : 'Player'}</span></div>
-        : <div class="lbrow head"><span>Pos</span><span>{kind === 'team' ? 'Team' : 'Player'}</span><span style="text-align:right">{kind === 'pts' ? 'Pts' : kind === 'skins' ? 'Skins' : 'Par'}</span><span style="text-align:right">Thru</span><span style="text-align:right">{kind === 'pts' ? 'Str' : kind === 'skins' ? 'Par' : 'Tot'}</span></div>}
+        : <div class={'lbrow head' + pt}><span>Pos</span><span>{kind === 'team' ? 'Team' : 'Player'}</span><span style="text-align:right">{kind === 'pts' ? 'Points' : kind === 'skins' ? 'Skins' : 'Par'}</span><span style="text-align:right">Thru</span><span style="text-align:right">{kind === 'pts' ? 'Strokes' : kind === 'skins' ? 'Par' : 'Total'}</span></div>}
       {rows.map(r => {
         const me = myIds.has(r.u.id) && !orgView, pos = (r.tie ? 'T' : '') + r.pos;
         return simple
           ? <div class={'lbrow simple' + (me ? ' me' : '')}><span class="pos">{pos}</span><span class="nm">{r.u.name}{sub(r)}</span></div>
-          : <div class={'lbrow' + (me ? ' me' : '')} {...(editable ? edAttrs(r.u.id) : {})}><span class="pos">{pos}</span><span class="nm">{r.u.name}{sub(r)}</span>
+          : <div class={'lbrow' + pt + (me ? ' me' : '')} {...(editable ? edAttrs(r.u.id) : {})}><span class="pos">{pos}</span><span class="nm">{r.u.name}{sub(r)}</span>
             <span class="num">{kind === 'pts' ? r.pts : kind === 'skins' ? r.skins : fmtPar(r.rel)}</span><span class="sm">{r.label || (r.done ? 'F' : r.thru)}</span><span class="sm">{kind === 'skins' ? fmtPar(r.rel) : r.strokes}</span></div>;
       })}
       {outs.map(r => simple
         ? <div class="lbrow simple"><span class="pos sm" style="font-size:14px">{r.u.status}</span><span class="nm">{r.u.name}</span></div>
-        : <div class="lbrow" {...(orgView ? edAttrs(r.u.id) : {})}><span class="pos" style="font-size:16px;color:var(--muted)">{r.u.status}</span><span class="nm" style="color:var(--muted)">{r.u.name}</span>
-          <span class="num" style="color:var(--muted)">{r.thru ? (kind === 'pts' ? r.pts : fmtPar(r.rel)) : '—'}</span><span class="sm">{r.thru || '–'}</span><span class="sm">{r.strokes || '–'}</span></div>)}
+        : <div class={'lbrow' + pt} {...(orgView ? edAttrs(r.u.id) : {})}><span class="pos" style="font-size:16px;color:var(--muted)">{r.u.status}</span><span class="nm" style="color:var(--muted)">{r.u.name}</span>
+          {r.thru ? <><span class="num" style="color:var(--muted)">{kind === 'pts' ? r.pts : fmtPar(r.rel)}</span><span class="sm">{r.thru}</span><span class="sm">{r.strokes}</span></>
+            : <span class="sm ns">Not started</span>}</div>)}
     </div>
   );
 }
@@ -122,7 +107,7 @@ function NineCard({ units }: { units: Unit[] }) {
   const hv = (u: Unit, h: number) => +(((S.scores[u.id] || {}).holes || {})['h' + h] as number || 0);
   const owns = new Map(units.map(u => [u.id, new Set(ownHoles(c, u))]));
   const backOn = n > 9 && units.some(u => { for (let h = 10; h <= n; h++) if (hv(u, h)) return true; return false; });
-  const nines = n > 9 ? (backOn ? [[1, 9, 'Out'], [10, n, 'In']] as const : [[1, 9, 'Out']] as const) : [[1, n, 'Tot']] as const;
+  const nines = n > 9 ? (backOn ? [[1, 9, 'Out'], [10, n, 'In']] as const : [[1, 9, 'Out']] as const) : [[1, n, 'Total']] as const;
   // players by first name (last initial when two match); teams keep their name
   const isTeam = (u: Unit) => !!teamById(u.id);
   const first = (u: Unit) => u.name.split(' ')[0];
@@ -135,8 +120,8 @@ function NineCard({ units }: { units: Unit[] }) {
   const rel = (l: ReturnType<typeof line>) => stab ? `${l.pts} pts` : fmtPar(l.rel);
   return <div class="ncard">{nines.map(([a, b, lab], i) => {
     const hs = Array.from({ length: b - a + 1 }, (_, k) => a + k), last = i === nines.length - 1, more = last;
-    return <table class={'sc9' + (units.some(isTeam) ? ' tms' : '')}>
-      <thead><tr><th class="nm">Hole</th>{hs.map(h => <th>{h}</th>)}<th class="sub">{lab}</th>{more ? <th class="sub">{backOn ? 'Tot' : stab ? 'Pts' : '±'}</th> : null}</tr></thead>
+    return <table class={'sc9' + (units.some(isTeam) ? ' tms' : '') + (stab ? ' pt' : '')}>
+      <thead><tr><th class="nm">Hole</th>{hs.map(h => <th>{h}</th>)}<th class="sub">{lab}</th>{more ? <th class="sub">{backOn ? 'Total' : stab ? 'Points' : '±'}</th> : null}</tr></thead>
       <tbody>
         <tr class="par"><td class="nm">Par</td>{hs.map(h => <td>{parOf(e, h)}</td>)}<td class="sub">{parSum(a, b)}</td>{more ? <td class="sub">{backOn ? parSum(1, n) : ''}</td> : null}</tr>
         {units.map(u => { const l = line(c, u), own = owns.get(u.id)!; return <tr>
@@ -157,7 +142,7 @@ export function Scorecard({ units, editable }: { units: Unit[]; editable?: (u: U
   if (!editable) return <NineCard units={units} />;
   return (
     <div class="scwrap"><table class="sc">
-      <thead><tr><th class="nm">Hole</th>{holes.map(h => <th>{h}</th>)}<th>Tot</th><th>{stab ? 'Pts' : '±'}</th></tr></thead>
+      <thead><tr><th class="nm">Hole</th>{holes.map(h => <th>{h}</th>)}<th>Total</th><th>{stab ? 'Points' : '±'}</th></tr></thead>
       <tbody>
         <tr class="par"><td class="nm">Par</td>{holes.map(h => <td>{parOf(e, h)}</td>)}<td>{holes.reduce((a, h) => a + parOf(e, h), 0)}</td><td></td></tr>
         {units.map(u => {
@@ -166,8 +151,8 @@ export function Scorecard({ units, editable }: { units: Unit[]; editable?: (u: U
             if (!own.has(h)) return <td class="off">–</td>; // split format: this unit doesn't score on this nine
             const v = +(sc['h' + h] as number) || 0, d = v ? v - parOf(e, h) : 0;
             if (editable) return <td><input type="number" inputMode="numeric" min={1} max={15} id={`e-${u.id}-${h}`} value={v || ''} aria-label={`Hole ${h}`} onInput={ev => editable(u, h, (ev.target as HTMLInputElement).value)} /></td>;
-            return <td>{v ? <span class={'m' + (d <= -2 ? ' eag' : d < 0 ? ' bir' : d >= 2 ? ' dbl' : d > 0 ? ' bog' : '')}>{v}</span> : '·'}</td>;
-          })}<td class="tot">{l.strokes || '·'}</td><td class="tot">{l.thru ? (stab ? l.pts : fmtPar(l.rel)) : '·'}</td></tr>;
+            return <td>{v ? <span class={'m' + (d <= -2 ? ' eag' : d < 0 ? ' bir' : d >= 2 ? ' dbl' : d > 0 ? ' bog' : '')}>{v}</span> : '–'}</td>;
+          })}<td class="tot">{l.strokes || '–'}</td><td class="tot">{l.thru ? (stab ? l.pts : fmtPar(l.rel)) : '–'}</td></tr>;
         })}
       </tbody>
     </table></div>
@@ -186,10 +171,9 @@ function Clinch({ c }: { c: CupState }) {
   const fresh = cup.at && Date.now() - cup.at < 1500;
   if (!key) return null;
   const score = c.winner === 'B' ? `${fmtPts(c.B)}–${fmtPts(c.A)}` : `${fmtPts(c.A)}–${fmtPts(c.B)}`;
-  const sub = c.playing ? `${score} · ${c.playing} ${c.playing === 1 ? 'match' : 'matches'} still on the course` : `Final · ${score}`;
+  const sub = c.playing ? `${score}, ${c.playing} ${c.playing === 1 ? 'match' : 'matches'} still on the course` : `Final, ${score}`;
   return (
     <div class={`clinch ${c.winner ? 'w' + c.winner.toLowerCase() : 'wh'} ${fresh ? 'fresh' : ''}`} role="status">
-      <i class="cbar" aria-hidden="true"></i>
       <div class="ctext"><span class="eyebrow">{c.winner ? (c.playing ? 'Cup clinched' : 'Cup won') : 'Cup halved'}</span>
         <b>{c.winner ? sideName(e, c.winner) + ' wins' : 'All square'}</b><small>{sub}</small></div>
       <button class="ghost" onClick={() => shareCup()}>Share result</button>
@@ -216,7 +200,7 @@ export function CupBoard() {
   return (
     <div class="cupband" ref={ref}><Clinch c={c} /><div class="board">
       <div class="side"><div class="tname"><i class="sw a"></i><span>{sideName(e, 'A')}</span></div><div class="pts">{fmtPts(A)}</div><div class="proj">{JA !== A ? 'Projected ' + fmtPts(JA) : ' '}</div></div>
-      <div class="towin">{winner ? 'Needed' : 'To win'}<b>{n ? fmtPts(toWin) : '—'}</b></div>
+      <div class="towin">{winner ? 'Needed' : 'To win'}<b>{n ? fmtPts(toWin) : '–'}</b></div>
       <div class="side b"><div class="tname"><span>{sideName(e, 'B')}</span><i class="sw b"></i></div><div class="pts">{fmtPts(B)}</div><div class="proj">{JB !== B ? 'Projected ' + fmtPts(JB) : ' '}</div></div></div>
       <div class="track" aria-hidden="true"><div class="pa" style={`width:${pct(JA)}%`}></div><div class="pb" style={`width:${pct(JB)}%`}></div><div class="fa" style={`width:${pct(A)}%`}></div><div class="fb" style={`width:${pct(B)}%`}></div><div class="mid"></div></div>
     </div>
@@ -242,7 +226,7 @@ export function MatchList({ orgView }: { orgView: boolean }) {
   const row = (g: Group) => {
       const st = mstatus(c, g);
       // The player's own match is already the Your match card at the top: one short line here instead of the same card twice
-      if (g.id === S.myGroup && !orgView) return <div class="mrow mineref"><span>{cardLabel(e, g)} · <b>your match</b>, shown at the top</span><span class={'pill ' + (st.lead || '')}>{st.label}</span></div>;
+      if (g.id === S.myGroup && !orgView) return <div class="mrow mineref"><span><b>Your match</b> is at the top</span>{st.sub === 'Not started' ? <span class="sub">Not started</span> : <span class={'pill ' + (st.lead || '')}>{st.label}</span>}</div>;
       const ca = st.final && st.lead ? (st.lead === 'A' ? 'win' : 'lose') : '', cb = st.final && st.lead ? (st.lead === 'B' ? 'win' : 'lose') : '';
       return (
         // Only the exec can open a match (to fix it); for everyone else the row is plain, so it doesn't look tappable.
@@ -258,7 +242,7 @@ export function MatchList({ orgView }: { orgView: boolean }) {
   return <>{rounds.map(r => {
     const rm = ms.filter(g => roundOf(g) === r), cs = cupState({ ...c, groups: rm });
     return <>
-      <SecHead stack title={'Round ' + r} small={cs.allFinal ? `${sideName(e, 'A')} ${fmtPts(cs.A)} · ${sideName(e, 'B')} ${fmtPts(cs.B)} · final` : `${sideName(e, 'A')} ${fmtPts(cs.JA)} · ${sideName(e, 'B')} ${fmtPts(cs.JB)} · as it stands`} />
+      <SecHead stack title={'Round ' + r} small={cs.allFinal ? `${sideName(e, 'A')} ${fmtPts(cs.A)}, ${sideName(e, 'B')} ${fmtPts(cs.B)} (final)` : `${sideName(e, 'A')} ${fmtPts(cs.JA)}, ${sideName(e, 'B')} ${fmtPts(cs.JB)} (as it stands)`} />
       <div class="list">{rm.map(row)}</div>
     </>;
   })}</>;
@@ -272,29 +256,30 @@ export function PointsBoard() {
   return <>
     <SecHead title="Player points" small="Won–lost–halved" />
     <div class="lb">
-      <div class="lbrow head pts3"><span>Player</span><span style="text-align:right">Record</span><span style="text-align:right">Pts</span></div>
+      <div class="lbrow head pts3"><span>Player</span><span style="text-align:right">Record</span><span style="text-align:right">Points</span></div>
       {rows.map(r => <div class={'lbrow pts3' + (S.myGroup && S.groups.find(g => g.id === S.myGroup && [...(g.aIds || []), ...(g.bIds || [])].includes(r.p.id)) && !S.org ? ' me' : '')}>
         <span class="nm"><i class={'sw ' + r.side.toLowerCase()} title={sideName(e, r.side)}></i><span class="vh">{sideName(e, r.side)}: </span> {r.p.name}{r.live ? <span class="teamtag" style="display:block">{r.live} still playing</span> : null}</span>
         <span class="sm" style="text-align:right">{recordOf(r)}</span><span class="num" style="text-align:right">{fmtPts(r.pts)}</span>
       </div>)}
     </div>
-    <p class="note">Partners split their match’s points (a four-ball win is ½ each), so this adds up to the {sideName(e, 'A')} and {sideName(e, 'B')} scores.</p>
+    <p class="note">Partners split their match’s points.</p>
   </>;
 }
 
 /** The middle of a match row: the match status ("2 UP") for one match, or, for a card with several matches
     (split at the turn), each side's points in its own color, so it doesn't read as one score. */
 export function CardStat({ g, st }: { g: Group; st: MatchStatus }) {
+  if (st.sub === 'Not started') return <span class="sub">Not started</span>;
   if (contestsOf(E(), g).length < 2) return <><span class={'pill ' + (st.lead || '')}>{st.label}</span><span class="sub">{st.final && st.lead ? `${sideName(E(), st.lead)} won` : st.sub}</span></>;
   const started = st.sub !== 'Not started', a = st.final ? st.pa : st.ja, b = st.final ? st.pb : st.jb;
   return <>
     <span class="ptsbox" aria-label={`${sideName(E(), 'A')} ${fmtPts(a)}, ${sideName(E(), 'B')} ${fmtPts(b)} points`}>
       <span class="pill sm A">{started ? fmtPts(a) : '–'}</span><span class="pill sm B">{started ? fmtPts(b) : '–'}</span></span>
-    <span class="sub">{started ? (st.final ? 'Points · final' : `Points · thru ${st.thru}`) : 'Not started'}</span>
+    <span class="sub">{started ? (st.final ? 'Points, final' : `Points, thru ${st.thru}`) : 'Not started'}</span>
   </>;
 }
 
-/** Under a match that has more than one part (or only plays 9): one line per contest, e.g. "Back 9 · Singles
+/** Under a match that has more than one part (or only plays 9): one line per contest, e.g. "Back 9, Singles
     Tyler vs Sean  2 UP". Nothing for a plain 18-hole match. */
 const lastOf = (c: ReturnType<typeof C>, ids: string[]) => namesOf(c, ids).split(' & ').map(n => n.trim().split(/\s+/).pop()).join(' & ');
 
@@ -305,12 +290,10 @@ export function ContestLines({ g }: { g: Group }) {
     <div class="clines">{cts.map(ct => {
       const st = contestStatus(c, g, ct), solo = ct.a.length < 2 && ct.b.length < 2;
       return <div class="cline">
-        <span class="cpart">{[PARTS[ct.part], MTYPES[ct.type]].filter(Boolean).join(' · ')}{solo ? <small>{lastOf(c, ct.a)} v {lastOf(c, ct.b)}</small> : null}</span>
-        <span class="cstat"><span class={'pill sm ' + (st.lead || '')}>{st.label}</span><span class="sub">{st.final && st.lead ? `${sideName(E(), st.lead)} won` : st.sub}</span></span>
+        <span class="cpart">{[PARTS[ct.part], MTYPES[ct.type]].filter(Boolean).join(', ')}{solo ? <small>{lastOf(c, ct.a)} v {lastOf(c, ct.b)}</small> : null}</span>
+        <span class="cstat">{st.sub === 'Not started' ? null : <span class={'pill sm ' + (st.lead || '')}>{st.label}</span>}<span class="sub">{st.final && st.lead ? `${sideName(E(), st.lead)} won` : st.sub}</span></span>
       </div>;
     })}</div>
   );
 }
 
-export const formatDesc = () => FORMATS[fmtOf(E())].desc;
-export const ScoreOf = ({ u }: { u: Unit }) => { const l = line(C(), u); return <>{l.thru ? (fmtOf(E()) === 'stableford' ? l.pts + ' pts' : fmtPar(l.rel)) : '—'}</>; };
