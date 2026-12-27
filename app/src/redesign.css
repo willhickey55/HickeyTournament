@@ -209,3 +209,6 @@ html .seg2.thirds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 html .seg2.thirds button{padding-inline:6px}
 html .seg2.thirds button:nth-child(3n){border-right:0}
 html .seg2.thirds button:nth-child(n+4){border-top:2px solid var(--ink)}
+
+/* Two fonts only (Will, Dec 26): boxes and file pickers use the page's font, not the browser's */
+html :where(input,select,textarea,button,code){font-family:inherit}

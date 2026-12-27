@@ -12,7 +12,7 @@
    Apps can recolor through variables: --sc-band/--sc-onband/--sc-bandmuted/--sc-bandrule (header band) and
    --sc-a/--sc-a-on/--sc-a-edge, --sc-b/--sc-b-on/--sc-b-edge (the two sides in match play). */
 :root{--k-navy:#041e42;--k-royal:#003594;--k-base:#010b18;--k-gray:#bbbcbc;--k-mut:#4f627b;--k-hair:#dddede;--k-line:#c9cbcc;--k-panel:#eeefef;--k-err:#b3261e;
-  --k-disp:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--k-text:"Public Sans",Arial,system-ui,sans-serif}
+  --k-disp:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;--k-text:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif}
 :root{--sc-a:var(--k-royal,#003594);--sc-a-on:#fff;--sc-a-edge:var(--k-royal,#003594);--sc-b:#fff;--sc-b-on:var(--k-navy,#041e42);--sc-b-edge:var(--k-navy,#041e42);
   --sc-band:var(--k-navy,#041e42);--sc-onband:#fff;--sc-bandmuted:var(--k-gray,#bbbcbc);--sc-bandrule:rgba(187,188,188,.45)}
 html:has(.sc-bar){scrollbar-gutter:stable}

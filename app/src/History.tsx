@@ -1,7 +1,7 @@
 /* /history: every past champion, records, and (for the exec) the editor for each year. Data: lib/history.ts. */
 import { useEffect, useState } from 'preact/hooks';
 import { deleteHistory, goPage, loadHistPhoto, saveHistory, setHistPhoto } from './actions';
-import { entryToForm, formToEntry, marginText, records, scoreText, teamLabel, type HistForm, type HistoryEntry } from './lib/history';
+import { champsUp, entryToForm, formToEntry, marginText, records, scoreText, teamLabel, type HistForm, type HistoryEntry } from './lib/history';
 import { fmtDate } from './lib/time';
 import { HistoryHead } from './Head';
 import { ALL_ROUTES, courseText } from './lib/courses';
@@ -73,9 +73,9 @@ function Records({ list }: { list: HistoryEntry[] }) {
   );
 }
 
-/** Small "Champions" link for the live page: last year's winners under the leaderboard. */
+/** Small "Champions" link for the live page: this year's winners, until the next year starts (champsUp). */
 export function LastChamps() {
-  const e = S.history[0]; if (!e) return null;
+  const e = S.history[0]; if (!champsUp(e)) return null;
   return <button class="h-last" onClick={() => goPage('history')}><span class="lbl">{e.year} champions</span><b>{teamLabel(e.champ)}</b>
     <span class="h-more">See every past champion</span></button>;
 }

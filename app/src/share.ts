@@ -1,10 +1,11 @@
 /* Results pictures: a card of the Ryder Cup, or a leaderboard card for every other format.
    For Instagram, group chats, and posting results on the home page after the event is erased.
    Also the pairings picture (who plays with whom, tee times), for the team chat before the event. */
+import { parText } from './lib/words';
 import { courseText } from './lib/courses';
 import { FORMATS, MTYPES, SW, fmtOf, formatLine, isRyder, isTeam, oneBall, playerBall, sideName, splitOn } from './lib/event';
 import { cleanHex, onColor } from './lib/look';
-import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, cupState, fmtPar, fmtPts, individualRows, layoutOf, mPlayers, namesOf, playersIn, roundOf, skinsRows, teamRows, unitsIn, type Row } from './lib/scoring';
+import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, cupState, fmtPts, individualRows, layoutOf, mPlayers, namesOf, playersIn, roundOf, skinsRows, teamRows, unitsIn, type Row } from './lib/scoring';
 import { dayPhase, fmtDate } from './lib/time';
 import { C, E, S, toast } from './state';
 import { logoOf } from './ui';
@@ -18,9 +19,9 @@ async function cupImage(box = 1350, W = 1080) {
   const sizeOf = (d: number) => (d >= 0.9 ? 792 : 687) + rows.length * Math.round(104 * d) + 110;
   const d = roomy(sizeOf, box), big = d >= 0.9, hC = sizeOf(d), f = Math.min(d, 1.4);
   const H = Math.max(box, hC), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const x = cv.getContext('2d')!, D = '"Big Shoulders Display","Arial Narrow",Impact,sans-serif', T = '"Public Sans",system-ui,sans-serif';
+  const x = cv.getContext('2d')!, D = '"Archivo",system-ui,sans-serif', T = '"Archivo",system-ui,sans-serif';
   try {
-    await Promise.race([Promise.all(['900 120px', '800 60px'].map(f => document.fonts.load(f + ' "Big Shoulders Display"')).concat(['700 30px', '500 30px'].map(f => document.fonts.load(f + ' "Public Sans"')))), new Promise(r => setTimeout(r, 1500))]);
+    await Promise.race([Promise.all(['900 120px', '800 60px'].map(f => document.fonts.load(f + ' "Archivo"')).concat(['700 30px', '600 30px', '500 30px'].map(f => document.fonts.load(f + ' "Archivo"')))), new Promise(r => setTimeout(r, 1500))]);
   } catch (_) { /* system fonts */ }
   const col = (k: 'A' | 'B') => (SW[k === 'A' ? (e.colorA || 'royal') : (e.colorB || 'white')] || SW.royal).bar || '#fff';
   const fit = (t: string, font: string, size: number, max: number) => { let z = size; do { x.font = font.replace('#', String(z)); if (x.measureText(t).width <= max) break; z -= 2; } while (z > 12); return z; };
@@ -82,7 +83,7 @@ async function cupImage(box = 1350, W = 1080) {
   return cv;
 }
 
-const D = '"Big Shoulders Display","Arial Narrow",Impact,sans-serif', T = '"Public Sans",system-ui,sans-serif';
+const D = '"Archivo",system-ui,sans-serif', T = D, N = '"Inter",system-ui,sans-serif'; // the site's two fonts: Archivo for words, Inter for leaderboard numbers
 
 /** How roomy to draw a card's rows so it fills its frame (Will, Oct 23: shrinking the whole picture looked zoomed out).
     sizeOf(d) is the card's height with rows drawn at d times their normal size. Picks the biggest d from 1.6 down to
@@ -112,7 +113,7 @@ async function boardImage(box = 1350, W = 1080) {
   const H = Math.max(box, hC);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d')!;
-  try { await Promise.race([Promise.all(['900 120px', '800 60px'].map(q => document.fonts.load(q + ' "Big Shoulders Display"')).concat(['700 30px', '500 30px'].map(q => document.fonts.load(q + ' "Public Sans"')))), new Promise(r => setTimeout(r, 1500))]); } catch (_) { /* system fonts */ }
+  try { await Promise.race([Promise.all(['900 120px', '800 60px'].map(q => document.fonts.load(q + ' "Archivo"')).concat(['700 30px', '600 30px', '500 30px'].map(q => document.fonts.load(q + ' "Archivo"')), ['600 42px', '500 26px'].map(q => document.fonts.load(q + ' "Inter"')))), new Promise(r => setTimeout(r, 1500))]); } catch (_) { /* system fonts */ }
   const fit = (t: string, font: string, size: number, max: number) => { let z = size; do { x.font = font.replace('#', String(z)); if (x.measureText(t).width <= max) break; z -= 2; } while (z > 12); return z; };
   const txt = (t: string, X: number, Y: number, font: string, size: number, max: number, color: string, align: CanvasTextAlign = 'left') => { fit(t, font, size, max); x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y); };
   const band = cleanHex(e.bandColor);
@@ -129,19 +130,19 @@ async function boardImage(box = 1350, W = 1080) {
   const final = e.locked || dayPhase(e) === 'after' || blocks.every(b => b.rows.length && b.rows.every(r => r.done));
   let y = P + 262; x.fillStyle = 'rgba(187,188,188,.45)'; x.fillRect(P, y, W - P * 2, 3); y += 70;
   txt(final ? 'FINAL RESULTS' : 'RESULTS SO FAR', W / 2, y, '900 #px ' + D, 56, W - P * 2, '#ffffff', 'center'); y += 30;
-  const valOf = (r: Row, k: Block['kind']) => (k === 'pts' ? r.pts + ' pts' : k === 'skins' ? `${r.skins} ${r.skins === 1 ? 'skin' : 'skins'}` : fmtPar(r.rel));
+  const valOf = (r: Row, k: Block['kind']) => (k === 'pts' ? r.pts + ' pts' : k === 'skins' ? `${r.skins} ${r.skins === 1 ? 'skin' : 'skins'}` : parText(r.rel));
   for (const b of shown) {
     y += 70; txt(b.title.toUpperCase(), P, y, '800 #px ' + D, 40, W - P * 2, '#ffffff'); y += 22;
     if (!b.rows.length) { y += 50; txt('No scores', P, y, '500 #px ' + T, 28, W - P * 2, '#bbbcbc'); y += RH - 50; continue; }
     b.rows.forEach((r, i) => {
       const top = y + i * RH; x.fillStyle = 'rgba(187,188,188,.3)'; x.fillRect(P, top, W - P * 2, 2);
       const first = r.pos === 1, mid = top + RH / 2;
-      const sub = b.kind === 'team' && r.nines ? `Front ${fmtPar(r.nines[0])}, back ${fmtPar(r.nines[1])}` : ''; // the name is already the players
-      txt((r.tie ? 'T' : '') + r.pos, P, mid + 14 * fz, '900 #px ' + D, 42 * fz, 90, first ? '#ffffff' : '#bbbcbc');
+      const sub = b.kind === 'team' && r.nines ? `Front ${parText(r.nines[0])}, back ${parText(r.nines[1])}` : ''; // the name is already the players
+      txt((r.tie ? 'T' : '') + r.pos, P, mid + 14 * fz, '600 #px ' + N, 42 * fz, 90, first ? '#ffffff' : '#bbbcbc');
       txt(r.u.name, P + 110, sub ? mid - 2 * fz : mid + 11 * fz, (first ? '700' : '600') + ' #px ' + T, 32 * fz, W - P * 2 - 110 - 280, '#ffffff');
       if (sub) txt(sub, P + 110, mid + 26 * fz, '500 #px ' + T, 22 * fz, W - P * 2 - 110 - 280, '#bbbcbc');
-      txt(valOf(r, b.kind), W - P - 120, mid + 14 * fz, '900 #px ' + D, 42 * fz, 160, '#ffffff', 'right');
-      txt(r.done ? (b.kind === 'skins' ? fmtPar(r.rel) : String(r.strokes)) : 'thru ' + (r.label || r.thru), W - P, mid + 10 * fz, '600 #px ' + T, 26 * fz, 110, '#bbbcbc', 'right');
+      txt(valOf(r, b.kind), W - P - 120, mid + 14 * fz, '600 #px ' + N, 42 * fz, 160, '#ffffff', 'right');
+      txt(r.done ? (b.kind === 'skins' ? parText(r.rel) : String(r.strokes)) : 'thru ' + (r.label || r.thru), W - P, mid + 10 * fz, '500 #px ' + N, 26 * fz, 110, '#bbbcbc', 'right');
     });
     y += b.rows.length * RH;
     if (b.rows.length < blocks.find(o => o.title === b.title)!.rows.length) { y += 40; txt(`+ ${blocks.find(o => o.title === b.title)!.rows.length - b.rows.length} more`, P, y, '500 #px ' + T, 24, W - P * 2, '#bbbcbc'); }
@@ -183,7 +184,7 @@ async function pairingsImage(withCodes: boolean, box = 1350, W = 1080) {
   const rh = (r: typeof rows[number]) => rhAt(r, d), hd = Math.round(84 * d);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d')!;
-  try { await Promise.race([Promise.all(['900 120px', '800 60px'].map(q => document.fonts.load(q + ' "Big Shoulders Display"')).concat(['700 30px', '500 30px'].map(q => document.fonts.load(q + ' "Public Sans"')))), new Promise(r => setTimeout(r, 1500))]); } catch (_) { /* system fonts */ }
+  try { await Promise.race([Promise.all(['900 120px', '800 60px'].map(q => document.fonts.load(q + ' "Archivo"')).concat(['700 30px', '600 30px', '500 30px'].map(q => document.fonts.load(q + ' "Archivo"')), ['600 42px', '500 26px'].map(q => document.fonts.load(q + ' "Inter"')))), new Promise(r => setTimeout(r, 1500))]); } catch (_) { /* system fonts */ }
   const fit = (t: string, font: string, size: number, max: number) => { let z = size; do { x.font = font.replace('#', String(z)); if (x.measureText(t).width <= max) break; z -= 2; } while (z > 12); return z; };
   const txt = (t: string, X: number, Y: number, font: string, size: number, max: number, color: string, align: CanvasTextAlign = 'left') => { fit(t, font, size, max); x.fillStyle = color; x.textAlign = align; x.fillText(t, X, Y); };
   const band = cleanHex(e.bandColor);
