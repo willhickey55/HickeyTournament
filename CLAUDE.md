@@ -71,7 +71,8 @@ Read this first, then README.md.
   team card + scorecard and last year's champions on the left (360px), leaderboard on the right. `main` and its `.wrap`
   are display:contents there. Phones unchanged (one column).
 
-## Plain words (Dec 26; branch `plain-words`, NOT live until Will OKs the PR)
+## Plain words (Dec 26; LIVE: PR #2 merged Dec 26 ~10:47 PM with Will's OK; branch `plain-words` can be deleted)
+Still to do (Will): on the live site, flip both Board switches as exec and enter a score from a second phone (only the demo was testable here).
 Ported by hand from unh-golf events-app (4d3213d, bd37422, 94999e2), in this site's own look. No rules, saved-data or scoring changes.
 - No middle dots anywhere people see text. New course names save as "Crosswinds, Jones / Ouimet". `ninesOf()` reads both that
   and the old "Crosswinds · Jones / Ouimet"; `courseText()` shows old names without the dot. Saved data is never rewritten
