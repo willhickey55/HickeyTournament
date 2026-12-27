@@ -11,7 +11,8 @@ import { OWNER_EMAIL, SITE } from './config';
 import { Look } from './Look';
 import { sharePairings, shareResults } from './share';
 import { FORMATS, MTYPES, fmtOf, isRyder, isTeam, nH, parOf, sideName, SW, TEAM_FORMATS, playerBall, splitOn, teamBall } from './lib/event';
-import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, fmtPar, fmtPts, hasCardScores, layoutOf, line, matchWith, mNames, mstatus, namesOf, resultKey, roundOf, strokeKey, unitsIn } from './lib/scoring';
+import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, fmtPts, hasCardScores, layoutOf, line, matchWith, mNames, mstatus, namesOf, resultKey, roundOf, strokeKey, unitsIn } from './lib/scoring';
+import { parText } from './lib/words';
 import { dayPhase, fmtAgo, fmtWhen, noMatchMsg, revealed } from './lib/time';
 import type { EventDoc, FormatKey, Group, MatchLayout, MatchResult, MatchType, Team } from './lib/types';
 import { C, E, S, emit, groupById, scorersOf, EVENT_PATH, teamById, toast, unitById, type Tab } from './state';
@@ -285,7 +286,7 @@ function OrgScores() {
         const l = line(c, u), g = groupById(u.groupId);
         return <button class="mrow" style="grid-template-columns:1fr auto" onClick={() => { S.editId = u.id; S.view = 'edit'; emit(); window.scrollTo(0, 0); }}>
           <div class="pair"><span>{u.name}{u.status ? <span class="tag">{u.status}</span> : null}</span><span class="sub">{g ? g.name : 'No group'}</span></div>
-          <div class="stat">{l.thru ? <><span class="pill">{fmtOf(e) === 'stableford' ? l.pts + ' pts' : fmtPar(l.rel)}</span><span class="sub">{g && g.submitted ? 'Submitted' : l.done ? 'Final' : 'Thru ' + l.thru}</span></> : <span class="sub">Not started</span>}</div>
+          <div class="stat">{l.thru ? <><span class="pill">{fmtOf(e) === 'stableford' ? l.pts + ' pts' : parText(l.rel)}</span><span class="sub">{g && g.submitted ? 'Submitted' : l.done ? 'Final' : 'Thru ' + l.thru}</span></> : <span class="sub">Not started</span>}</div>
         </button>;
       }) : <div class="empty"><b>Nobody entered yet</b><span>Add players in Field.</span></div>}</div>
     </>
@@ -339,7 +340,7 @@ function EditUnit() {
   const isT = !!teamById(u.id), l = line(C(), u);
   return (
     <>
-      <SubHead back={S.tab === 'board' ? 'Board' : 'Scores'} onBack={backToOrg} title={u.name}>{l.thru ? `${fmtOf(e) === 'stableford' ? l.pts + ' pts' : fmtPar(l.rel)}, ${l.strokes} strokes, ${l.done ? 'final' : 'thru ' + l.thru}` : 'Not started'}</SubHead>
+      <SubHead back={S.tab === 'board' ? 'Board' : 'Scores'} onBack={backToOrg} title={u.name}>{l.thru ? `${fmtOf(e) === 'stableford' ? l.pts + ' pts' : parText(l.rel)}, ${l.strokes} strokes, ${l.done ? 'final' : 'thru ' + l.thru}` : 'Not started'}</SubHead>
       <main><div class="wrap form">
         {isT ? null : <div class="field"><label for="ep-name">Player name</label><input type="text" id="ep-name" value={u.name} onInput={ev => renamePlayer(u.id, (ev.target as HTMLInputElement).value)} /></div>}
         <div class="field"><label>Status</label><Seg value={u.status || ''} opts={[['', 'Playing'], ['WD', 'WD (withdrew)'], ['DQ', 'DQ']]} onPick={v => setStatus(u.id, v)} /></div>
@@ -361,7 +362,7 @@ function Settings() {
   return (
     <div class="form" style="padding-top:12px">
       <SecHead title="Format" />
-      <Seg value={f} opts={Object.entries(FORMATS).map(([k, v]) => [k as FormatKey, v.short])} onPick={v => saveEvent({ format: v })} />
+      <Seg cls="thirds" value={f} opts={Object.entries(FORMATS).map(([k, v]) => [k as FormatKey, v.short])} onPick={v => saveEvent({ format: v })} />
       <p class="note">{FORMATS[f].desc}</p>
       {f === 'team' ? <><div class="inline">
         <div class="field"><label for="s-countN">Scores that count</label><input type="number" id="s-countN" min={1} max={10} value={+e.countN || 2} onInput={ev => editEvent({ countN: Math.max(1, +(ev.target as HTMLInputElement).value || 1) })} /></div>

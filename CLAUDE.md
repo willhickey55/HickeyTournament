@@ -88,4 +88,7 @@ Ported by hand from unh-golf events-app (4d3213d, bd37422, 94999e2), in this sit
   Ryder Cup screens got only the wording, dot and stripe fixes.
 - Stroke boxes (`table.sc`, `.pars` number inputs) have no side padding: it hid the numbers on phones.
 - `lightonly.ts`: preview builds ignore dark mode. The live build doesn't use it.
+- Leaderboard numbers (position, to par, thru, total) and the team card's score are Inter 600, not Archivo 800 (Will, Dec 26: hard to
+  read). `parText()` in words.ts shows a real minus sign; `fmtPar` (hyphen) stays for the CSV. Names and headings stay Archivo.
+- Settings → Format is an even 3 x 3 (`Seg cls="thirds"`).
 - Running text is Archivo and navy now (it was falling back to the phone's own font in black, because `body` can't see #app's variables).

@@ -2,7 +2,8 @@
 import { claimScoring, flushScores, joinGroup, wake } from './actions';
 import { Boards, CardStat, ContestLines, Pair, Scorecard } from './Boards';
 import { fmtOf, isRyder, sideName } from './lib/event';
-import { byOrder, cardLabel, contestsOf, fmtPar, groupDone, line, mNames, roundOf, mstatus, unitsIn } from './lib/scoring';
+import { byOrder, cardLabel, contestsOf, groupDone, line, mNames, roundOf, mstatus, unitsIn } from './lib/scoring';
+import { parText } from './lib/words';
 import { dayPhase, fmtDate, liveNow } from './lib/time';
 import type { Group } from './lib/types';
 import { C, E, S, emit, groupById, iScore, scorersOf } from './state';
@@ -98,7 +99,7 @@ function MyCard() {
         <div class="toprow"><span class="lbl">{one ? 'Your team' : 'Your group, ' + g.name}</span><span class="lbl">{where}</span></div>
         <div style="display:flex;flex-direction:column;gap:2px">{us.map(u => {
           const l = line(c, u);
-          return <div class="toprow" style="font-weight:600"><span>{u.name}</span><span style="font-family:var(--display);font-size:20px">{l.thru ? <>{stab ? l.pts + ' pts' : fmtPar(l.rel)} <span style="font-size:13px;color:var(--bandmuted);font-family:var(--cond)">{l.done ? 'final' : 'thru ' + l.thru}</span></> : <span class="ns">Not started</span>}</span></div>;
+          return <div class="toprow" style="font-weight:600"><span>{u.name}</span><span class="myscore">{l.thru ? <>{stab ? l.pts + ' pts' : parText(l.rel)} <span style="font-size:13px;color:var(--bandmuted);font-family:var(--cond)">{l.done ? 'final' : 'thru ' + l.thru}</span></> : <span class="ns">Not started</span>}</span></div>;
         })}</div>
         <ScorerButton g={g} start="Enter scores" done="Review and submit scores" />
       </div>

@@ -195,3 +195,17 @@ html table.sc9 .m{font-size:13px}
 html .pl-board>.find-card{margin-top:20px}
 html .switch:not(.on)::after{background:#7f8b9b}
 html .pop i{display:none}
+
+/* Leaderboard numbers (Will, Dec 26: Archivo's heavy digits were hard to read): Inter, medium-bold, simple 1s */
+html #app{--num:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+html .lbrow :is(.pos,.num){font-family:var(--num);font-weight:600;letter-spacing:0;font-variant-numeric:normal}
+html .lbrow .sm:not(.ns){font-family:var(--num);font-weight:500;font-size:16px;font-variant-numeric:normal}
+html .myscore{font-family:var(--num);font-weight:600;font-size:20px}
+
+/* Format picker: nine choices in an even 3 x 3 (they used to wrap into uneven rows with broken lines) */
+html .seg2{border-radius:10px;overflow:hidden}
+html .seg2 button:focus-visible{outline-offset:-4px}
+html .seg2.thirds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+html .seg2.thirds button{padding-inline:6px}
+html .seg2.thirds button:nth-child(3n){border-right:0}
+html .seg2.thirds button:nth-child(n+4){border-top:2px solid var(--ink)}

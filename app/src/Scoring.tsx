@@ -10,9 +10,9 @@ import { lastScore, undoLastScore, undoOpen, queuedScores, submission, flushScor
 import { FORMATS, MTYPES, fmtAt, fmtOf, isTeam, nH, oneBallAt, parOf, sideName, splitOn } from './lib/event';
 import { individualRows, teamRows } from './lib/scoring';
 import { revealed } from './lib/time';
-import { PARTS, contestHasHole, contestLive, contestStatus, contestsOf, cardLabel, fmtPar, groupDone, holeSeq, line, mPlayers, mstatus, namesOf, ownHoles, resultKey, scoreName, skinsRows, strokeKey, teamLine, unitHoles, unitsAt, unitsIn, type Contest } from './lib/scoring';
+import { PARTS, contestHasHole, contestLive, contestStatus, contestsOf, cardLabel, groupDone, holeSeq, line, mPlayers, mstatus, namesOf, ownHoles, resultKey, scoreName, skinsRows, strokeKey, teamLine, unitHoles, unitsAt, unitsIn, type Contest } from './lib/scoring';
 import type { Group, MatchResult, Side, Unit } from './lib/types';
-import { countingAt, firstName, lastName, matchWords, plural, pointsWords, shortNames, shortSide, sideHole, sideLetters, skinAt, stabPts, strokeTotals, type Words } from './lib/words';
+import { countingAt, firstName, lastName, matchWords, parText, plural, pointsWords, shortNames, shortSide, sideHole, sideLetters, skinAt, stabPts, strokeTotals, type Words } from './lib/words';
 import { C, E, S, emit, groupById, iScore, teamById } from './state';
 import { Confirm, logoOf } from './ui';
 import { backTracker } from '../../shared/goback';
@@ -127,7 +127,7 @@ export function Scoring() {
   const word = (id: string) => { const v = val(id); return v ? <>, <b>{scoreName(v - par)}</b></> : null; };
   const subOf = (u: Unit) => {
     const l = line(c, u);
-    const s = l.thru ? `${stab ? l.pts + ' pts' : fmtPar(l.rel)} thru ${l.thru}` : 'No scores yet';
+    const s = l.thru ? `${stab ? l.pts + ' pts' : parText(l.rel)} thru ${l.thru}` : 'No scores yet';
     if (skins) { const r = sk!.rows.find(x => x.u.id === u.id); return <><b>{plural(r?.skins || 0, 'skin', 'skins')}</b>, {s}{word(u.id)}</>; }
     return <>{s}{word(u.id)}</>;
   };
@@ -149,7 +149,7 @@ export function Scoring() {
       const use = new Set(ct.ok && !round ? ct.use.map(x => x.id) : []);
       const tag = fh === 'bestball' ? 'Best' : 'Counts';
       return <><div class="sc-th"><b>{t.name}</b><span>{round ? null : <>{fh === 'bestball' ? 'Best ball' : `Best ${ct.need}`} <strong>{ct.ok ? ct.sum : '–'}</strong><br /></>}
-        {tl.thru ? `Team ${fmtPar(tl.rel)} ${round ? '' : 'thru ' + tl.thru}` : 'No holes yet'}</span></div>
+        {tl.thru ? `Team ${parText(tl.rel)} ${round ? '' : 'thru ' + tl.thru}` : 'No holes yet'}</span></div>
         {mine.map(u => row(u, use.has(u.id) ? (fh === 'bestball' ? (ct.use[0]?.id === u.id ? tag : undefined) : tag) : undefined))}</>;
     });
   } else rows = us.map(u => row(u));
@@ -205,7 +205,7 @@ function MiniBoard({ gid }: { gid: string }) {
     <div class="lb">
       <div class={'lbrow head' + (stab ? ' pt' : '')}><span>Pos</span><span>{team ? 'Team' : 'Player'}</span><span style="text-align:right">{stab ? 'Points' : 'Par'}</span><span style="text-align:right">Thru</span><span style="text-align:right">{stab ? 'Strokes' : 'Total'}</span></div>
       {rows.map(r => <div class={'lbrow' + (stab ? ' pt' : '') + (mine.has(r.u.id) ? ' me' : '')}><span class="pos">{(r.tie ? 'T' : '') + r.pos}</span><span class="nm">{r.u.name}</span>
-        <span class="num">{stab ? r.pts : fmtPar(r.rel)}</span><span class="sm">{r.done ? 'F' : r.thru}</span><span class="sm">{r.strokes}</span></div>)}
+        <span class="num">{stab ? r.pts : parText(r.rel)}</span><span class="sm">{r.done ? 'F' : r.thru}</span><span class="sm">{r.strokes}</span></div>)}
     </div>
   </section>;
 }
@@ -237,7 +237,7 @@ function Review({ g }: { g: Group }) {
         <div class="sc-rvwrap"><table class="sc-rv">
           <thead><tr><th scope="col">Hole</th><th scope="col" class="rp">Par</th>{label.map(l => <th scope="col">{l}</th>)}</tr></thead>
           <tbody>{range(1, Math.min(9, n)).map(row)}{sub('Out', 1, Math.min(9, n))}{n > 9 ? <>{range(10, n).map(row)}{sub('In', 10, n)}</> : null}</tbody>
-          <tfoot><tr><th scope="row">Total</th><td class="rp">{parSum(1, n)}</td>{us.map(u => { const l = line(c, u); return <td>{l.strokes || '–'}<small>{l.thru ? (stab ? l.pts + ' pts' : fmtPar(l.rel)) : ''}</small></td>; })}</tr></tfoot>
+          <tfoot><tr><th scope="row">Total</th><td class="rp">{parSum(1, n)}</td>{us.map(u => { const l = line(c, u); return <td>{l.strokes || '–'}<small>{l.thru ? (stab ? l.pts + ' pts' : parText(l.rel)) : ''}</small></td>; })}</tr></tfoot>
         </table></div>
         <div class="sc-rvsubmit"><SubmitBlock title="Everything look right?" body="Scores lock once submitted." label="Submit final scores" /></div>
       </div></main>

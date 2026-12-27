@@ -4,9 +4,10 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { shareCup } from './share';
 import { MTYPES, fmtOf, isRyder, isTeam, nH, oneBall, parOf, playerBall, sideName, splitOn, teamBall } from './lib/event';
 import {
-  PARTS, byRound, cardLabel, contestStatus, contestsOf, cupState, fmtPar, fmtPts, individualRows, line, mPlayers, mstatus, namesOf, outsRows, playerPoints, playersIn, recordOf, roundOf, skinsRows, teamRows, unitsIn, ownHoles,
+  PARTS, byRound, cardLabel, contestStatus, contestsOf, cupState, fmtPts, individualRows, line, mPlayers, mstatus, namesOf, outsRows, playerPoints, playersIn, recordOf, roundOf, skinsRows, teamRows, unitsIn, ownHoles,
   type CupState, type Line, type MatchStatus, type Row,
 } from './lib/scoring';
+import { parText } from './lib/words';
 import { dayPhase, fmtWhen, liveNow, noMatchMsg, revealed } from './lib/time';
 import type { Group, Unit } from './lib/types';
 import { reconnectNow } from './actions';
@@ -74,7 +75,7 @@ function BoardTable({ rows, outs, show, orgView, kind }: { rows: Row[]; outs: Li
     if (kind === 'skins') return r.won && r.won.length ? <span class="teamtag" style="display:block">Won {r.won.map(h => '#' + h).join(', ')}</span> : null;
     // split format: each nine's score too (front best ball, back scramble...)
     // the team's name is already its players (state.ts nameTeams), so only the split-format nines go under it
-    if (kind === 'team' && (!oneBall(e) || splitOn(e))) return r.nines ? <span class="teamtag" style="display:block">Front {fmtPar(r.nines[0])}, back {fmtPar(r.nines[1])}</span> : null;
+    if (kind === 'team' && (!oneBall(e) || splitOn(e))) return r.nines ? <span class="teamtag" style="display:block">Front {parText(r.nines[0])}, back {parText(r.nines[1])}</span> : null;
     const t = kind !== 'team' && (r.u as any).teamId ? teamById((r.u as any).teamId) : null;
     return t ? <span class="teamtag" style="display:block">{t.name}</span> : null;
   };
@@ -87,12 +88,12 @@ function BoardTable({ rows, outs, show, orgView, kind }: { rows: Row[]; outs: Li
         return simple
           ? <div class={'lbrow simple' + (me ? ' me' : '')}><span class="pos">{pos}</span><span class="nm">{r.u.name}{sub(r)}</span></div>
           : <div class={'lbrow' + pt + (me ? ' me' : '')} {...(editable ? edAttrs(r.u.id) : {})}><span class="pos">{pos}</span><span class="nm">{r.u.name}{sub(r)}</span>
-            <span class="num">{kind === 'pts' ? r.pts : kind === 'skins' ? r.skins : fmtPar(r.rel)}</span><span class="sm">{r.label || (r.done ? 'F' : r.thru)}</span><span class="sm">{kind === 'skins' ? fmtPar(r.rel) : r.strokes}</span></div>;
+            <span class="num">{kind === 'pts' ? r.pts : kind === 'skins' ? r.skins : parText(r.rel)}</span><span class="sm">{r.label || (r.done ? 'F' : r.thru)}</span><span class="sm">{kind === 'skins' ? parText(r.rel) : r.strokes}</span></div>;
       })}
       {outs.map(r => simple
         ? <div class="lbrow simple"><span class="pos sm" style="font-size:14px">{r.u.status}</span><span class="nm">{r.u.name}</span></div>
         : <div class={'lbrow' + pt} {...(orgView ? edAttrs(r.u.id) : {})}><span class="pos" style="font-size:16px;color:var(--muted)">{r.u.status}</span><span class="nm" style="color:var(--muted)">{r.u.name}</span>
-          {r.thru ? <><span class="num" style="color:var(--muted)">{kind === 'pts' ? r.pts : fmtPar(r.rel)}</span><span class="sm">{r.thru}</span><span class="sm">{r.strokes}</span></>
+          {r.thru ? <><span class="num" style="color:var(--muted)">{kind === 'pts' ? r.pts : parText(r.rel)}</span><span class="sm">{r.thru}</span><span class="sm">{r.strokes}</span></>
             : <span class="sm ns">Not started</span>}</div>)}
     </div>
   );
@@ -117,7 +118,7 @@ function NineCard({ units }: { units: Unit[] }) {
     return ps.filter(q => ini(q) === ini(u)).length < 2 ? ini(u) : u.name.split(' ').slice(1).join(' ') || u.name; };
   const sum = (u: Unit, a: number, b: number) => { let t = 0; for (let h = a; h <= b; h++) if (owns.get(u.id)!.has(h)) t += hv(u, h); return t; };
   const parSum = (a: number, b: number) => { let t = 0; for (let h = a; h <= b; h++) t += parOf(e, h); return t; };
-  const rel = (l: ReturnType<typeof line>) => stab ? `${l.pts} pts` : fmtPar(l.rel);
+  const rel = (l: ReturnType<typeof line>) => stab ? `${l.pts} pts` : parText(l.rel);
   return <div class="ncard">{nines.map(([a, b, lab], i) => {
     const hs = Array.from({ length: b - a + 1 }, (_, k) => a + k), last = i === nines.length - 1, more = last;
     return <table class={'sc9' + (units.some(isTeam) ? ' tms' : '') + (stab ? ' pt' : '')}>
@@ -152,7 +153,7 @@ export function Scorecard({ units, editable }: { units: Unit[]; editable?: (u: U
             const v = +(sc['h' + h] as number) || 0, d = v ? v - parOf(e, h) : 0;
             if (editable) return <td><input type="number" inputMode="numeric" min={1} max={15} id={`e-${u.id}-${h}`} value={v || ''} aria-label={`Hole ${h}`} onInput={ev => editable(u, h, (ev.target as HTMLInputElement).value)} /></td>;
             return <td>{v ? <span class={'m' + (d <= -2 ? ' eag' : d < 0 ? ' bir' : d >= 2 ? ' dbl' : d > 0 ? ' bog' : '')}>{v}</span> : '–'}</td>;
-          })}<td class="tot">{l.strokes || '–'}</td><td class="tot">{l.thru ? (stab ? l.pts : fmtPar(l.rel)) : '–'}</td></tr>;
+          })}<td class="tot">{l.strokes || '–'}</td><td class="tot">{l.thru ? (stab ? l.pts : parText(l.rel)) : '–'}</td></tr>;
         })}
       </tbody>
     </table></div>

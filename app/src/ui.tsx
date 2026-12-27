@@ -50,8 +50,8 @@ export function Switch({ on, label, help, onClick }: { on: boolean; label: strin
       <button class={'switch' + (on ? ' on' : '')} aria-label={label} aria-pressed={!!on} onClick={onClick} /></div>
   );
 }
-export function Seg<T extends string | number>({ value, opts, onPick }: { value: T; opts: [T, string][]; onPick: (v: T) => void }) {
-  return <div class="seg2" role="group">{opts.map(([v, l]) => <button type="button" aria-pressed={String(value) === String(v)} class={String(value) === String(v) ? 'on' : ''} onClick={() => onPick(v)}>{l}</button>)}</div>;
+export function Seg<T extends string | number>({ value, opts, onPick, cls }: { value: T; opts: [T, string][]; onPick: (v: T) => void; cls?: string }) {
+  return <div class={'seg2' + (cls ? ' ' + cls : '')} role="group">{opts.map(([v, l]) => <button type="button" aria-pressed={String(value) === String(v)} class={String(value) === String(v) ? 'on' : ''} onClick={() => onPick(v)}>{l}</button>)}</div>;
 }
 
 export function Toast() { return <div class="toast" hidden={!S.toast} role="status" aria-live="polite">{S.toast}</div>; }
