@@ -90,7 +90,7 @@ input[type=datetime-local],input[type=email],input[type=number],input[type=date]
 .msg.unread .top b::before{content:"";display:inline-block;width:9px;height:9px;background:var(--royal);margin-right:8px;vertical-align:1px}
 .msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg .acts{display:flex;gap:14px;flex-wrap:wrap}
-.reply{border-left:4px solid var(--royal);padding:4px 0 4px 12px;display:flex;flex-direction:column;gap:2px}
+.reply{background:var(--panel);padding:8px 12px;display:flex;flex-direction:column;gap:2px}
 .reply .top{display:flex;justify-content:space-between;gap:10px}
 .pinbox textarea{flex:1;min-width:0}
 .btn .badge{vertical-align:1px}
@@ -131,15 +131,13 @@ input[type=datetime-local],input[type=email],input[type=number],input[type=date]
 @media (max-width:420px){.cupband .tname{letter-spacing:.06em}}
 
 /* Clinch banner (Ryder Cup) */
-.clinch{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:12px 12px 12px 0;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1.5px var(--bandrule)}
-.clinch .cbar{align-self:stretch;width:8px;background:var(--onband)}
-.clinch.wa .cbar{background:var(--a-bar)} .clinch.wb .cbar{background:var(--b-bar)}
+.clinch{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1.5px var(--bandrule)}
 .clinch .ctext{display:flex;flex-direction:column;min-width:0}
 .clinch .eyebrow{font-size:11px;color:var(--bandmuted)}
 .clinch b{font-family:var(--display);font-weight:900;font-size:32px;line-height:1;text-transform:uppercase;overflow-wrap:anywhere}
 .clinch small{font-size:13px;color:var(--bandmuted)}
 .clinch .ghost{padding:8px 10px}
-@media (max-width:400px){.clinch{grid-template-columns:auto 1fr}.clinch .ghost{grid-column:2;justify-self:start}}
+@media (max-width:400px){.clinch{grid-template-columns:1fr}.clinch .ghost{justify-self:start}}
 .clinch.fresh{animation:clinch-in .9s cubic-bezier(.2,.8,.2,1) both}
 .clinch.fresh b{animation:clinch-glow 1.6s ease-out both}
 @keyframes clinch-in{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
@@ -175,7 +173,6 @@ input[type=datetime-local],input[type=email],input[type=number],input[type=date]
 .ctitle{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ctitle>span:first-child{display:flex;flex-direction:column;min-width:0}
 .ctitle small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.lock.turn{border-left:4px solid var(--band)}
 .contest .who .sw{display:inline-block;width:10px;height:10px;vertical-align:middle}
 
 /* split match card: each side's points in its own color (instead of one "2½–½" box) */

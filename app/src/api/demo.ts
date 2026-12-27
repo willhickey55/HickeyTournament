@@ -93,7 +93,7 @@ export function demoApi(): Api & { setUser(u: User): void; load(kind: DemoKind):
     }
     // Friday best ball: 2 groups of 4, 4 teams of 2, a custom main color
     const offs = [[0, 1, 0, -1, 0, 1, 0, 0], [1, 0, 0, 0, -1, 0, 1, 0], [0, 0, 1, 0, 0, 0, 0, 1], [1, 1, 0, 0, 0, -1, 0, 0], [0, 0, 0, 1, 0, 0, 1, 0], [-1, 0, 1, 0, 0, 0, 0, 1], [0, 1, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 1, 0, -1]];
-    db['events/current'] = { ...DEFAULT_EVENT, name: 'Example Friday Best Ball', date: today, format: 'bestball', bandColor: '#8b0000', eyebrow: 'UNH Golf · Fall series', codes: true, createdAt: 2 } as EventDoc;
+    db['events/current'] = { ...DEFAULT_EVENT, name: 'Example Friday Best Ball', date: today, format: 'bestball', bandColor: '#8b0000', eyebrow: 'Fall series', codes: true, createdAt: 2 } as EventDoc;
     db['events/current/roster/main'] = {
       players: Object.fromEntries(names.map((name, i) => ['p' + (i + 1), { name, groupId: i < 4 ? 'g1' : 'g2', teamId: 't' + (Math.floor(i / 2) + 1), side: '', order: i, status: '' }])),
       teams: Object.fromEntries([['t1', 'Team Birdie Machine'], ['t2', 'Team Fairway Finders'], ['t3', 'Team Sand Savers'], ['t4', 'Team Short Game']].map(([id, name], i) => [id, { name, groupId: '', order: i }])),
@@ -124,11 +124,11 @@ export function demoApi(): Api & { setUser(u: User): void; load(kind: DemoKind):
       ['Four-ball → Singles', { mtype: 'fourball', layout: 'split', mtype2: 'singles' }, run(1, 'AHBAHHBAH')],
       ['Four-ball → Stroke play', { mtype: 'fourball', layout: 'split', mtype2: 'stroke' }, { ...run(1, 'AHBAHHBAH')}],
       ['Four-ball → Stroke play singles', { mtype: 'fourball', layout: 'split', mtype2: 'strokesingles' }, run(1, 'BHAHBHHAB')],
-      ['Front 9 · Four-ball', { mtype: 'fourball', layout: 'front' }, run(1, 'AAH')],
-      ['Back 9 · Alternate shot (starts on 10)', { mtype: 'foursomes', layout: 'back', start: 10 }, run(10, 'BH')],
+      ['Front 9, Four-ball', { mtype: 'fourball', layout: 'front' }, run(1, 'AAH')],
+      ['Back 9, Alternate shot (starts on 10)', { mtype: 'foursomes', layout: 'back', start: 10 }, run(10, 'BH')],
       ['Stroke play, all 18', { mtype: 'stroke' }, {}],
       ['Scramble, starts on 10', { mtype: 'scramble', start: 10 }, run(10, 'HAB')],
-      ['Singles · match over', { mtype: 'singles' }, run(1, 'AAHAAHBAAHAHAAH')],
+      ['Singles, match over', { mtype: 'singles' }, run(1, 'AAHAAHBAAHAHAAH')],
     ];
     ms.forEach(([label, f, holes], i) => {
       const k = (f as { mtype: string }).mtype !== 'singles' ? 2 : 1, a = A.slice(ai, ai += k), b = B.slice(bi, bi += k);

@@ -17,6 +17,9 @@ export interface HistoryEntry {
   createdAt?: number;
 }
 
+/** The live page shows the latest champions through the end of the year they won (Will, Dec 26); from January 1 they're on History only. */
+export const champsUp = (e: Pick<HistoryEntry, 'year'> | undefined, now = new Date()) => !!e && e.year >= now.getFullYear();
+
 export const cleanNames = (s: string) => s.split(/[,\n&]+|\band\b/i).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !isFinite(+(v as number)) ? null : +(v as number));
 export const fmtToPar = (n: number | null | undefined) => (n === null || n === undefined ? '' : n === 0 ? 'E' : n > 0 ? '+' + n : '' + n);

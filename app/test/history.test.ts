@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanNames, entryFromBoard, entryToForm, formToEntry, records, scoreText, type HistoryEntry } from '../src/lib/history';
+import { champsUp, cleanNames, entryFromBoard, entryToForm, formToEntry, records, scoreText, type HistoryEntry } from '../src/lib/history';
 
 const T = (name: string, players: string[], score: number | null, toPar: number | null) => ({ name, players, score, toPar });
 const E = (year: number, champ: ReturnType<typeof T>, field: ReturnType<typeof T>[] = []): HistoryEntry => ({ id: 'y' + year, year, champ, field });
@@ -54,5 +54,14 @@ describe('history', () => {
     expect(out).toMatchObject({ year: 2019, champ: { players: ['Will', 'Dad'], toPar: 0, score: 72 }, field: [{ name: '', players: ['Mom'], toPar: 2, score: null }] });
     const f = entryToForm({ id: 'x', ...(out as any) });
     expect(f).toMatchObject({ year: '2019', players: 'Will, Dad', toPar: 'E', score: '72' });
+  });
+});
+
+describe('champions on the live page', () => {
+  it('stay up through December 31 of the year they won, then move to History only', () => {
+    expect(champsUp({ year: 2027 }, new Date(2027, 5, 13))).toBe(true);
+    expect(champsUp({ year: 2027 }, new Date(2027, 11, 31, 23, 59))).toBe(true);
+    expect(champsUp({ year: 2027 }, new Date(2028, 0, 1))).toBe(false);
+    expect(champsUp(undefined)).toBe(false);
   });
 });

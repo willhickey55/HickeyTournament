@@ -10,9 +10,9 @@ import { lastScore, undoLastScore, undoOpen, queuedScores, submission, flushScor
 import { FORMATS, MTYPES, fmtAt, fmtOf, isTeam, nH, oneBallAt, parOf, sideName, splitOn } from './lib/event';
 import { individualRows, teamRows } from './lib/scoring';
 import { revealed } from './lib/time';
-import { PARTS, contestHasHole, contestLive, contestStatus, contestsOf, cardLabel, fmtPar, groupDone, holeSeq, line, mPlayers, mstatus, namesOf, ownHoles, resultKey, scoreName, skinsRows, strokeKey, teamLine, unitHoles, unitsAt, unitsIn, type Contest } from './lib/scoring';
+import { PARTS, contestHasHole, contestLive, contestStatus, contestsOf, cardLabel, groupDone, holeSeq, line, mPlayers, mstatus, namesOf, ownHoles, resultKey, scoreName, skinsRows, strokeKey, teamLine, unitHoles, unitsAt, unitsIn, type Contest } from './lib/scoring';
 import type { Group, MatchResult, Side, Unit } from './lib/types';
-import { countingAt, firstName, lastName, matchWords, plural, pointsWords, shortNames, shortSide, sideHole, sideLetters, skinAt, stabPts, strokeTotals, type Words } from './lib/words';
+import { countingAt, firstName, lastName, matchWords, parText, plural, pointsWords, shortNames, shortSide, sideHole, sideLetters, skinAt, stabPts, strokeTotals, type Words } from './lib/words';
 import { C, E, S, emit, groupById, iScore, teamById } from './state';
 import { Confirm, logoOf } from './ui';
 import { backTracker } from '../../shared/goback';
@@ -124,16 +124,16 @@ export function Scoring() {
   const allIn = us.length > 0 && us.every(u => val(u.id) > 0);
   const title = splitOn(e) ? `${FORMATS[fmtOf(e)].short} → ${FORMATS[e.format2!].short}` : FORMATS[fmtOf(e)].label;
   const sk = skins ? skinsRows(c) : null;
-  const word = (id: string) => { const v = val(id); return v ? <> · <b>{scoreName(v - par)}</b></> : null; };
+  const word = (id: string) => { const v = val(id); return v ? <>, <b>{scoreName(v - par)}</b></> : null; };
   const subOf = (u: Unit) => {
     const l = line(c, u);
-    const s = l.thru ? `${stab ? l.pts + ' pts' : fmtPar(l.rel)} thru ${l.thru}` : 'No scores yet';
-    if (skins) { const r = sk!.rows.find(x => x.u.id === u.id); return <><b>{plural(r?.skins || 0, 'skin', 'skins')}</b> · {s}{word(u.id)}</>; }
+    const s = l.thru ? `${stab ? l.pts + ' pts' : parText(l.rel)} thru ${l.thru}` : 'No scores yet';
+    if (skins) { const r = sk!.rows.find(x => x.u.id === u.id); return <><b>{plural(r?.skins || 0, 'skin', 'skins')}</b>, {s}{word(u.id)}</>; }
     return <>{s}{word(u.id)}</>;
   };
   const row = (u: Unit, tag?: string) => {
-    const v = val(u.id), members = ob ? S.players.filter(p => p.teamId === u.id).map(p => p.name).join(', ') : '';
-    return <PRow name={u.name} sub={members ? <>{members}<br />{subOf(u)}</> : subOf(u)} tag={tag} v={v} par={par}
+    const v = val(u.id); // a team's name is already its players, so nobody is listed again under it
+    return <PRow name={u.name} sub={subOf(u)} tag={tag} v={v} par={par}
       onStep={d => step(u.id, d)} onPar={() => setHole(u.id, h, par)} under={stab && v ? plural(stabPts(c, h, v), 'pt', 'pts') : undefined} underz={stab && !!v && !stabPts(c, h, v)} />;
   };
 
@@ -149,7 +149,7 @@ export function Scoring() {
       const use = new Set(ct.ok && !round ? ct.use.map(x => x.id) : []);
       const tag = fh === 'bestball' ? 'Best' : 'Counts';
       return <><div class="sc-th"><b>{t.name}</b><span>{round ? null : <>{fh === 'bestball' ? 'Best ball' : `Best ${ct.need}`} <strong>{ct.ok ? ct.sum : '–'}</strong><br /></>}
-        {tl.thru ? `Team ${fmtPar(tl.rel)} ${round ? '' : 'thru ' + tl.thru}` : 'No holes yet'}</span></div>
+        {tl.thru ? `Team ${parText(tl.rel)} ${round ? '' : 'thru ' + tl.thru}` : 'No holes yet'}</span></div>
         {mine.map(u => row(u, use.has(u.id) ? (fh === 'bestball' ? (ct.use[0]?.id === u.id ? tag : undefined) : tag) : undefined))}</>;
     });
   } else rows = us.map(u => row(u));
@@ -166,13 +166,13 @@ export function Scoring() {
   };
   return (
     <>
-      <ScHead kick={`${e.name} · ${g.name}`} title={title} />
+      <ScHead kick={`${e.name}, ${g.name}`} title={title} />
       <main class="sc-main"><div class="sc-wrap">
         {turn ? <div class="sc-turn"><b>{h >= 10 ? 'Back 9' : 'Front 9'}: {FORMATS[fh].label}</b><span>{ob ? 'One score per team.' : FORMATS[fh].desc}</span></div> : null}
         <HoleBar h={h} seq={seq} onNav={nav} />
         {!us.length ? <div class="sc-live warn"><b>Nobody to score on this hole</b><small>{ob
-          ? `The ${FORMATS[fh].label.toLowerCase()} nine needs the teams in this group. Ask the team exec to put each team in its group (Field tab), then this hole will show them.`
-          : 'No players are in this group yet. Ask the team exec to add them in the Field tab.'}</small></div> : null}
+          ? `The ${FORMATS[fh].label.toLowerCase()} nine needs the teams in this group. Ask the exec to put each team in its group.`
+          : 'Ask the exec to add players to this group.'}</small></div> : null}
         {live}
         <div class="sc-rows">{rows}</div>
         <Grid seq={seq} cell={cell} />
@@ -184,8 +184,8 @@ export function Scoring() {
         {done
           ? <div class="sc-done"><b class="sc-dt">All {n} holes are in</b><p>Check the whole card before you submit.</p>
               <button type="button" class="sc-btn" onClick={() => { flushScores(); S.review = true; S.confirm = null; emit(); toTop(); }}>Review scores</button></div>
-          : idx < n - 1 ? <button type="button" class="sc-btn" disabled={!allIn} onClick={() => { back.moved(h, seq[idx + 1]); nav(1); }}>{allIn ? <>Next hole{' '}<span aria-hidden="true">→</span></> : waitingOn(us.filter(u => !val(u.id)).map(u => u.name))}</button>
-          : <p class="sc-miss">Some holes are still missing a score. Tap a hole above to fill it in, then you can submit.</p>}
+          : idx < n - 1 ? <button type="button" class="sc-btn" disabled={!allIn} onClick={() => { back.moved(h, seq[idx + 1]); nav(1); }}>{allIn ? <>Next hole{' '}<span aria-hidden="true">→</span></> : ob && us.length === 1 ? 'Enter the team’s score' : waitingOn(us.filter(u => !val(u.id)).map(u => u.name))}</button>
+          : <p class="sc-miss">Some holes are missing a score. Tap one above to fill it in.</p>}
       </Bar>
     </>
   );
@@ -203,9 +203,9 @@ function MiniBoard({ gid }: { gid: string }) {
   return <section class="sc-mini" aria-label="Leaderboard">
     <h2 class="sc-sech">Leaderboard</h2>
     <div class="lb">
-      <div class="lbrow head"><span>Pos</span><span>{team ? 'Team' : 'Player'}</span><span style="text-align:right">{stab ? 'Pts' : 'Par'}</span><span style="text-align:right">Thru</span><span style="text-align:right">{stab ? 'Str' : 'Tot'}</span></div>
-      {rows.map(r => <div class={'lbrow' + (mine.has(r.u.id) ? ' me' : '')}><span class="pos">{(r.tie ? 'T' : '') + r.pos}</span><span class="nm">{r.u.name}</span>
-        <span class="num">{stab ? r.pts : fmtPar(r.rel)}</span><span class="sm">{r.done ? 'F' : r.thru}</span><span class="sm">{r.strokes}</span></div>)}
+      <div class={'lbrow head' + (stab ? ' pt' : '')}><span>Pos</span><span>{team ? 'Team' : 'Player'}</span><span style="text-align:right">{stab ? 'Points' : 'Par'}</span><span style="text-align:right">Thru</span><span style="text-align:right">{stab ? 'Strokes' : 'Total'}</span></div>
+      {rows.map(r => <div class={'lbrow' + (stab ? ' pt' : '') + (mine.has(r.u.id) ? ' me' : '')}><span class="pos">{(r.tie ? 'T' : '') + r.pos}</span><span class="nm">{r.u.name}</span>
+        <span class="num">{stab ? r.pts : parText(r.rel)}</span><span class="sm">{r.done ? 'F' : r.thru}</span><span class="sm">{r.strokes}</span></div>)}
     </div>
   </section>;
 }
@@ -231,13 +231,13 @@ function Review({ g }: { g: Group }) {
   const sub = (lab: string, a: number, b: number) => <tr class="sc-rvsub"><th scope="row">{lab}</th><td class="rp">{parSum(a, b)}</td>{us.map((_, i) => <td>{sum(i, a, b) ?? '–'}</td>)}</tr>;
   return (
     <>
-      <ScHead kick={`${e.name} · ${g.name}`} title="Review scores" />
+      <ScHead kick={`${e.name}, ${g.name}`} title="Review scores" />
       <main class="sc-main"><div class="sc-wrap">
         <div class="sc-rvtop"><button type="button" class="sc-lnk" onClick={() => { S.review = false; S.confirm = null; emit(); toTop(); }}><span aria-hidden="true">←</span> Back to scoring</button><p>Tap any score to go to that hole and fix it.</p></div>
         <div class="sc-rvwrap"><table class="sc-rv">
           <thead><tr><th scope="col">Hole</th><th scope="col" class="rp">Par</th>{label.map(l => <th scope="col">{l}</th>)}</tr></thead>
           <tbody>{range(1, Math.min(9, n)).map(row)}{sub('Out', 1, Math.min(9, n))}{n > 9 ? <>{range(10, n).map(row)}{sub('In', 10, n)}</> : null}</tbody>
-          <tfoot><tr><th scope="row">Total</th><td class="rp">{parSum(1, n)}</td>{us.map(u => { const l = line(c, u); return <td>{l.strokes || '–'}<small>{l.thru ? (stab ? l.pts + ' pts' : fmtPar(l.rel)) : ''}</small></td>; })}</tr></tfoot>
+          <tfoot><tr><th scope="row">Total</th><td class="rp">{parSum(1, n)}</td>{us.map(u => { const l = line(c, u); return <td>{l.strokes || '–'}<small>{l.thru ? (stab ? l.pts + ' pts' : parText(l.rel)) : ''}</small></td>; })}</tr></tfoot>
         </table></div>
         <div class="sc-rvsubmit"><SubmitBlock title="Everything look right?" body="Scores lock once submitted." label="Submit final scores" /></div>
       </div></main>
@@ -252,7 +252,7 @@ const L = (r: string, lt: Record<Side, string>) => (r === 'A' ? lt.A : r === 'B'
 function holeCell(x: number, sel: boolean, dead: boolean, rs: string[], lt: Record<Side, string>, onTap: () => void) {
   let cell: Cell;
   if (rs.length <= 1) { const r = rs[0] || ''; cell = { cls: r, txt: dead ? '–' : L(r, lt), label: dead ? 'not played' : r ? L(r, lt) : '' }; }
-  else cell = { cls: rs.every(r => r) ? 'mix' : '', txt: rs.every(r => !r) ? (dead ? '–' : '') : rs.map(r => <i>{L(r, lt) || '·'}</i>), label: rs.map(r => L(r, lt) || 'not in').join(', ') };
+  else cell = { cls: rs.every(r => r) ? 'mix' : '', txt: rs.every(r => !r) ? (dead ? '–' : '') : rs.map(r => <i>{L(r, lt) || '–'}</i>), label: rs.map(r => L(r, lt) || 'not in').join(', ') };
   return <button type="button" class={`sc-hc ${cell.cls}${sel ? ' sel' : ''}${dead ? ' dead' : ''}`} aria-label={`Hole ${x}${cell.label ? ': ' + cell.label : ''}`} onClick={onTap}><span class="n">{x}</span><span class="r">{cell.txt}</span></button>;
 }
 /** Words for one contest: "Blue 2 up", "Miller wins 3&2", "All square". */
@@ -279,7 +279,7 @@ export function MatchScoring() {
     <b>{k === 'H' ? 'Halved' : btnLabel(ct, k)}</b><small>{k === 'H' ? 'tied' : 'won hole'}</small></button>;
   return (
     <>
-      <ScHead kick={`${e.name} · ${g.name}`} title={cardLabel(e, g)}><VsStrip g={g} big={w.big} sub={st.final ? 'Final' : w.sub} cls={plateCls(st.lead, st.thru > 0)} /></ScHead>
+      <ScHead kick={`${e.name}, ${g.name}`} title={cardLabel(e, g)}><VsStrip g={g} big={w.big} sub={st.final ? 'Final' : w.sub} cls={plateCls(st.lead, st.thru > 0)} /></ScHead>
       <main class="sc-main"><div class="sc-wrap">
         <HoleBar h={h} seq={st.seq} onNav={nav} />
         {!st.final ? <Dormie w={w} who={st.lead ? sideShort(st.lead) : ''} /> : null}
@@ -350,9 +350,9 @@ export function CardScoring() {
     const { ct, st } = x, w = cw(x.i), tot = strokeTotals(c, g.id, ct);
     const prow = (pid: string, k: Side) => { const v = sv(pid), nm = namesOf(c, [pid]);
       return <PRow name={nm} sw={k} sub={v ? scoreName(v - par) : 'Enter strokes'} v={v} par={par} onStep={d => step(pid, d)} onPar={() => setCardHole(g, strokeKey(h, pid), par)} />; };
-    const totals = <div class={'sc-live' + (st.lead === 'A' ? ' a' : '')}><b>{tot.thru ? `${btnLabel(ct, 'A')} ${tot.a}, ${btnLabel(ct, 'B')} ${tot.b} · ${w.big}` : (solo(ct) ? vsName(ct) + ': stroke play' : `${PARTS[ct.part] || 'Match'}: stroke play`)}</b>
+    const totals = <div class={'sc-live' + (st.lead === 'A' ? ' a' : '')}><b>{tot.thru ? `${btnLabel(ct, 'A')} ${tot.a}, ${btnLabel(ct, 'B')} ${tot.b}, ${w.big}` : (solo(ct) ? vsName(ct) + ': stroke play' : `${PARTS[ct.part] || 'Match'}: stroke play`)}</b>
       <small>{tot.thru ? `Thru ${tot.thru} of ${ct.holes.length}. ` : ''}{solo(ct) ? 'Lower total over the nine wins the point.' : 'Each side adds both players’ strokes; lower total wins the point.'}</small></div>;
-    if (solo(ct)) return <>{totals}<div class="sc-rows"><div class="sc-th"><b>{vsName(ct)}</b><span>{w.big}{w.sub && !st.final ? ' · ' + w.sub : ''}</span></div>{prow(ct.a[0], 'A')}{prow(ct.b[0], 'B')}</div></>;
+    if (solo(ct)) return <>{totals}<div class="sc-rows"><div class="sc-th"><b>{vsName(ct)}</b><span>{w.big}{w.sub && !st.final ? ', ' + w.sub : ''}</span></div>{prow(ct.a[0], 'A')}{prow(ct.b[0], 'B')}</div></>;
     return <>{totals}<div class="sc-rows">{(['A', 'B'] as Side[]).map(k => { const pids = k === 'A' ? ct.a : ct.b, s = sideHole(c, g.id, pids, h);
       return <><div class="sc-th"><b><i class={'sc-sw' + (k === 'B' ? ' b' : '')} aria-hidden="true" />{sideName(e, k)}</b><span>This hole <strong>{s ?? '–'}</strong></span></div>{pids.map(pid => prow(pid, k))}</>; })}</div></>;
   };
@@ -363,16 +363,16 @@ export function CardScoring() {
   };
   return (
     <>
-      <ScHead kick={`${e.name} · ${g.name}`} title={cardLabel(e, g)}><VsStrip g={g} {...plate} /></ScHead>
+      <ScHead kick={`${e.name}, ${g.name}`} title={cardLabel(e, g)}><VsStrip g={g} {...plate} /></ScHead>
       <main class="sc-main"><div class="sc-wrap">
         {turn && here.length ? <div class="sc-turn"><b>{PARTS[here[0].ct.part] || 'Next'}: {here.length > 1 ? `${here.length} ${MTYPES[here[0].ct.type].toLowerCase()} matches` : MTYPES[here[0].ct.type]}</b>
-          <span>{here.map(x => vsName(x.ct)).join(' · ')}</span></div> : null}
+          <span>{here.map(x => vsName(x.ct)).join(', ')}</span></div> : null}
         <HoleBar h={h} seq={seq} onNav={nav} />
         {!strokeHole && here.length === 1 && !card.final ? <Dormie w={cw(here[0].i)} who={here[0].st.lead ? btnLabel(here[0].ct, here[0].st.lead) : ''} /> : null}
         {!strokeHole && live.length ? (() => {
           const set = here.filter(x => hs[resultKey(x.ct, h)]);
           if (!set.length) return null;
-          const txt = set.map(x => { const r = hs[resultKey(x.ct, h)] as string; return (here.length > 1 ? vsName(x.ct) + ': ' : '') + (r === 'H' ? 'halved' : btnLabel(x.ct, r as Side) + ' won'); }).join(' · ');
+          const txt = set.map(x => { const r = hs[resultKey(x.ct, h)] as string; return (here.length > 1 ? vsName(x.ct) + ': ' : '') + (r === 'H' ? 'halved' : btnLabel(x.ct, r as Side) + ' won'); }).join(', ');
           return <div class="sc-resline"><span>Hole {h}: {txt}</span><button type="button" class="sc-lnk" onClick={() => set.forEach(x => pick(x.ct, null))}>Clear hole {h}</button></div>;
         })() : null}
         {!live.length && !card.final ? <p class="sc-miss">Not played: {here.length > 1 ? 'these matches were' : 'this match was'} decided before hole {h}.</p> : null}
@@ -380,7 +380,7 @@ export function CardScoring() {
         {fold ? otherSummary() : null}
         <Grid seq={seq} cell={cell} only={fold ? nineOf(h) : undefined} />
         {multi ? <><h2 class="sc-sech">This card</h2><ul class="sc-clist">{cts.map((ct, i) => { const w = cw(i);
-          return <li><span>{[PARTS[ct.part], solo(ct) ? vsName(ct) : MTYPES[ct.type]].filter(Boolean).join(' · ')}</span><b>{w.big}{w.sub && !sts[i].final ? ' · ' + w.sub : ''}</b></li>; })}</ul></> : null}
+          return <li><span>{[PARTS[ct.part], solo(ct) ? vsName(ct) : MTYPES[ct.type]].filter(Boolean).join(', ')}</span><b>{w.big}{w.sub && !sts[i].final ? ', ' + w.sub : ''}</b></li>; })}</ul></> : null}
       </div></main>
       <Bar>
         {strokeHole ? <GoBackFloat h={h} /> : <UndoFloat gid={g.id} only={k => !/^s\d+_/.test(k)} />}
@@ -389,7 +389,7 @@ export function CardScoring() {
           ? <SubmitBlock title={finalTitle} body="Check the holes, then submit. The result locks once submitted." label="Submit result" />
           : strokeHole && live.length
             ? idx < seq.length - 1 ? <button type="button" class="sc-btn" disabled={!holeDone(h)} onClick={() => { back.moved(h, seq[idx + 1]); nav(1); }}>{holeDone(h) ? <>Next hole{' '}<span aria-hidden="true">→</span></> : waitingOn(missing)}</button>
-              : <p class="sc-miss">Some holes are still missing a score. Tap a hole above to fill it in.</p>
+              : <p class="sc-miss">Some holes are missing a score. Tap one above to fill it in.</p>
           : live.length === 1 ? (() => { const { ct } = live[0], v = (hs[resultKey(ct, h)] as string) || '';
               const ch = (k: MatchResult) => <button type="button" class={`sc-ch ${k}${v === k ? ' on' : ''}`} aria-pressed={v === k} onClick={() => pick(ct, k)}><b>{k === 'H' ? 'Halved' : btnLabel(ct, k)}</b><small>{k === 'H' ? 'tied' : 'won hole'}</small></button>;
               return <><p class="sc-ask">Who won hole <b>{h}</b>?</p><div class="sc-ch3">{ch('A')}{ch('H')}{ch('B')}</div></>; })()
@@ -397,7 +397,7 @@ export function CardScoring() {
               <p class="sc-ask">Who won hole <b>{h}</b>? {(() => { const got = live.filter(x => hs[resultKey(x.ct, h)]).length; return got ? `${got} of ${live.length} matches in` : `${live.length} matches`; })()}</p>
               {live.map(x => { const v = (hs[resultKey(x.ct, h)] as string) || '', w = cw(x.i);
                 const ch = (k: MatchResult) => <button type="button" class={`sc-ch ${k}${v === k ? ' on' : ''}`} aria-pressed={v === k} aria-label={`${vsName(x.ct)}: ${k === 'H' ? 'halved' : btnLabel(x.ct, k) + ' won'}`} onClick={() => pick(x.ct, k)}><b>{k === 'H' ? 'Halved' : btnLabel(x.ct, k)}</b></button>;
-                return <div class="sc-crow"><div class="sc-clab"><b>{vsName(x.ct)}</b><span>{w.dormie ? <><span class="sc-tag">Dormie</span> </> : null}{w.big}{w.sub ? ' · ' + w.sub : ''}</span></div><div class="sc-ch3">{ch('A')}{ch('H')}{ch('B')}</div></div>; })}
+                return <div class="sc-crow"><div class="sc-clab"><b>{vsName(x.ct)}</b><span>{w.dormie ? <><span class="sc-tag">Dormie</span> </> : null}{w.big}{w.sub ? ', ' + w.sub : ''}</span></div><div class="sc-ch3">{ch('A')}{ch('H')}{ch('B')}</div></div>; })}
             </>
           : card.next ? <button type="button" class="sc-btn sc-s" onClick={() => goHole(card.next!)}>Go to hole {card.next}</button> : null}
       </Bar>

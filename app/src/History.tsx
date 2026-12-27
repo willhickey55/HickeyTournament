@@ -1,12 +1,12 @@
 /* /history: every past champion, records, and (for the exec) the editor for each year. Data: lib/history.ts. */
 import { useEffect, useState } from 'preact/hooks';
 import { deleteHistory, goPage, loadHistPhoto, saveHistory, setHistPhoto } from './actions';
-import { entryToForm, formToEntry, marginText, records, scoreText, teamLabel, type HistForm, type HistoryEntry } from './lib/history';
+import { champsUp, entryToForm, formToEntry, marginText, records, scoreText, teamLabel, type HistForm, type HistoryEntry } from './lib/history';
 import { fmtDate } from './lib/time';
 import { HistoryHead } from './Head';
-import { ALL_ROUTES } from './lib/courses';
+import { ALL_ROUTES, courseText } from './lib/courses';
 import { S, emit, toast } from './state';
-import { Confirm, Foot, Header, SecHead } from './ui';
+import { Confirm, Foot, SecHead, SubHead } from './ui';
 
 const editing = () => S.canOrg && !S.asPlayer;
 
@@ -40,7 +40,7 @@ function Photo({ e }: { e: HistoryEntry }) {
 }
 
 function Champion({ e, hero }: { e: HistoryEntry; hero?: boolean }) {
-  const c = e.champ, where = [e.date ? fmtDate(e.date) : '', e.course].filter(Boolean).join(', '), sc = scoreText(c);
+  const c = e.champ, where = [e.date ? fmtDate(e.date) : '', courseText(e.course)].filter(Boolean).join(', '), sc = scoreText(c);
   const names = ''; // the heading is already the players (no team names)
   return (
     <article class={'h-card' + (hero ? ' hero' : '')}>
@@ -73,9 +73,9 @@ function Records({ list }: { list: HistoryEntry[] }) {
   );
 }
 
-/** Small "Champions" link for the live page: last year's winners under the leaderboard. */
+/** Small "Champions" link for the live page: this year's winners, until the next year starts (champsUp). */
 export function LastChamps() {
-  const e = S.history[0]; if (!e) return null;
+  const e = S.history[0]; if (!champsUp(e)) return null;
   return <button class="h-last" onClick={() => goPage('history')}><span class="lbl">{e.year} champions</span><b>{teamLabel(e.champ)}</b>
     <span class="h-more">See every past champion</span></button>;
 }
@@ -94,7 +94,7 @@ async function shrinkPhoto(file: File, max = 1200): Promise<string> {
 
 function HistEditor({ id }: { id: string }) {
   const cur = id === 'new' ? null : S.history.find(h => h.id === id) || null;
-  const [f, setF] = useState<HistForm>(() => entryToForm(cur));
+  const [f, setF] = useState<HistForm>(() => { const x = entryToForm(cur); return { ...x, course: courseText(x.course) }; });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k: keyof HistForm) => (ev: Event) => setF({ ...f, [k]: (ev.target as HTMLInputElement).value });
@@ -103,6 +103,7 @@ function HistEditor({ id }: { id: string }) {
   const save = async () => {
     const out = formToEntry(f); if (typeof out === 'string') { setErr(out); return; }
     if (S.history.some(h => h.year === out.year && h.id !== cur?.id)) { setErr(`${out.year} is already on the page. Edit that year instead.`); return; }
+    if (cur?.course && out.course === courseText(cur.course)) out.course = cur.course; // untouched: keep it as it was saved
     setBusy(true);
     try { const hid = await saveHistory(cur?.id || null, { ...out, photo: cur?.photo || '' }); toast(`${out.year} saved`); S.histEdit = hid; close(); }
     catch (e) { console.warn(e); setErr('Couldn’t save. Check your connection and try again.'); }
@@ -115,20 +116,19 @@ function HistEditor({ id }: { id: string }) {
   };
   return (
     <>
-      <Header><div class="toprow"><button class="back" onClick={close}>← History</button><div class="eyebrow">Exec</div></div>
-        <div class="headline"><h1 class="evname">{cur ? 'Edit ' + cur.year : 'Add a year'}</h1></div></Header>
+      <SubHead back="History" onBack={close} title={cur ? 'Edit ' + cur.year : 'Add a year'} />
       <main><div class="wrap"><div class="form" style="padding-top:12px">
         <div class="inline">
           <div class="field"><label for="h-year">Year</label><input type="number" id="h-year" inputMode="numeric" value={f.year} onInput={set('year')} /></div>
           <div class="field"><label for="h-date">Date (optional)</label><input type="date" id="h-date" value={f.date} onInput={set('date')} /></div></div>
-        <div class="field"><label for="h-course">Course</label><input type="text" id="h-course" list="h-courses" value={f.course} placeholder="Crosswinds · Jones / Ouimet" onInput={set('course')} /><datalist id="h-courses">{ALL_ROUTES.map(c => <option value={c} />)}</datalist></div>
+        <div class="field"><label for="h-course">Course</label><input type="text" id="h-course" list="h-courses" value={f.course} placeholder="Crosswinds, Jones / Ouimet" onInput={set('course')} /><datalist id="h-courses">{ALL_ROUTES.map(c => <option value={c} />)}</datalist></div>
 
         <SecHead title="Champions" />
-        <div class="field"><label for="h-pl">Players</label><input type="text" id="h-pl" value={f.players} placeholder="Will Hickey, Dad, Uncle Mike" onInput={set('players')} /><small class="note">Separate names with commas. Use the same spelling every year so Most titles adds them up.</small></div>
+        <div class="field"><label for="h-pl">Players</label><input type="text" id="h-pl" value={f.players} placeholder="Will Hickey, Dad, Uncle Mike" onInput={set('players')} /><small class="note">Commas between names, spelled the same every year.</small></div>
         <div class="inline">
           <div class="field"><label for="h-sc">Score</label><input type="number" id="h-sc" inputMode="numeric" value={f.score} placeholder="64" onInput={set('score')} /></div>
           <div class="field"><label for="h-tp">To par</label><input type="text" id="h-tp" inputMode="text" value={f.toPar} placeholder="-8" onInput={set('toPar')} /></div></div>
-        <p class="note">Fill in either one or both. Leave them blank if nobody remembers.</p>
+        <p class="note">Either one is fine, or leave both blank.</p>
         <div class="field"><label for="h-note">Note (optional)</label><textarea id="h-note" value={f.note} placeholder="Won it on 18 with a 30-foot putt" onInput={set('note')} /></div>
 
         <SecHead title="Rest of the field" small="optional" />
@@ -139,7 +139,7 @@ function HistEditor({ id }: { id: string }) {
           <div class="field"><label for={'hf-p' + i}>Players</label><input type="text" id={'hf-p' + i} value={r.players} onInput={ev => setRow(i, 'players', (ev.target as HTMLInputElement).value)} /></div>
           <button class="link" onClick={() => setF({ ...f, field: f.field.filter((_, j) => j !== i) })}>Remove this team</button></div>)}
         <button class="btn" onClick={() => setF({ ...f, field: [...f.field, { name: '', players: '', score: '', toPar: '' }] })}>+ Add a team</button>
-        <p class="note">With the other teams in, the page can show the closest finish and biggest win.</p>
+        <p class="note">These fill in the closest finish and biggest win.</p>
 
         {err ? <p class="ferr" role="alert">{err}</p> : null}
         <div class="inline"><button class="btn primary big" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>

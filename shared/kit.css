@@ -1,11 +1,11 @@
 /* UNH Golf player kit (Nov 19, the redesign Will approved on the design canvas:
    https://claude.ai/artifact/PPfNRQ7vypGBD3SJFufK53). Imported LAST, so far only by tryouts-app (league is next).
    Every class starts with k- so nothing here can clash with base.css, polish.css or controls.css, and only player
-   screens use these classes (exec screens stay plain). Big Shoulders Display for headings, numbers and button labels,
-   Public Sans for everything else. Open sections split by whitespace and hairlines; boxes only for real objects
+   screens use these classes (exec screens stay plain). Archivo for headings, numbers and button labels,
+   Archivo for everything else. Open sections split by whitespace and hairlines; boxes only for real objects
    (the tee time card, the action card, form fields). Hard offset shadows only on buttons and one hero per page. */
 :root{--k-navy:#041e42;--k-royal:#003594;--k-base:#010b18;--k-gray:#bbbcbc;--k-mut:#4f627b;--k-hair:#dddede;--k-line:#c9cbcc;--k-panel:#eeefef;--k-err:#b3261e;
-  --k-disp:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--k-text:"Public Sans",Arial,system-ui,sans-serif}
+  --k-disp:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;--k-text:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif}
 
 /* ---------- page shell: header band, main column, footer ---------- */
 .k-hd,.k-main,.k-ft{font-family:var(--k-text);font-size:16px;line-height:1.5;color:var(--k-navy)}

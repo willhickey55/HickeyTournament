@@ -1,7 +1,7 @@
 /* Words and small live numbers for the scoring screens (Nov 21 redesign). Pure: reads the same data as
    lib/scoring.ts and never changes how anything is scored (unit-tested in test/words.test.ts). */
 import { fmtAt, fmtOf, nH, parOf } from './event';
-import { fmtPts, strokeKey, unitHoles, type Contest, type Ctx, type MatchStatus } from './scoring';
+import { fmtPar, fmtPts, strokeKey, unitHoles, type Contest, type Ctx, type MatchStatus } from './scoring';
 import type { Side, Team } from './types';
 
 /** "Team Blue" -> "Blue" (the header plate and buttons say just the color). */
@@ -38,11 +38,11 @@ export function matchWords(st: MatchStatus, stroke: boolean, who: (k: Side) => s
   return { big: st.lead ? `${who(st.lead)} ${up} up` : 'All square', sub: `thru ${st.thru}`, dormie: !!st.lead && up === left && left > 0, up, left };
 }
 
-/** A card with several matches: the points, "1 – 0", with "Points · thru 9" / "Points · final". */
+/** A card with several matches: the points, "1 – 0", with "Points, thru 9" / "Points, final". */
 export function pointsWords(st: MatchStatus): { big: string; sub: string } {
-  if (st.sub === 'Not started') return { big: '0 – 0', sub: 'Points · not started' };
+  if (st.sub === 'Not started') return { big: '0 – 0', sub: 'Points, not started' };
   const a = st.final ? st.pa : st.ja, b = st.final ? st.pb : st.jb;
-  return { big: `${fmtPts(a)} – ${fmtPts(b)}`, sub: st.final ? 'Points · final' : `Points · thru ${st.thru}` };
+  return { big: `${fmtPts(a)} – ${fmtPts(b)}`, sub: st.final ? 'Points, final' : `Points, thru ${st.thru}` };
 }
 
 /** Stroke-play contest on a match card: each side's strokes over the holes played so far (every player in). */
@@ -87,6 +87,9 @@ export function skinAt(c: Ctx, h: number): { worth: number; carry: number; decid
   const lo = decided ? Math.min(...v.map(x => x.n)) : 0, w = decided ? v.filter(x => x.n === lo) : [];
   return { worth: 1 + carry, carry, decided, lo, winner: w.length === 1 ? w[0].id : null };
 }
+
+/** Score to par as people see it, with a real minus sign ("−4"): a hyphen is too short to read at a glance. The CSV keeps fmtPar's plain hyphen. */
+export const parText = (n: number) => fmtPar(n).replace('-', '−');
 
 /** Stableford points for a score on hole h (par 2, birdie 3, ...; double or worse 0). */
 export const stabPts = (c: Ctx, h: number, v: number) => (v > 0 ? Math.max(0, 2 + parOf(c.ev, h) - v) : 0);

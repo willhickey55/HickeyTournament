@@ -54,16 +54,16 @@ export function evStatus(e: Pick<EventDoc, 'date' | 'locked'>, now = new Date())
   return ['Today', 'live'];
 }
 
-/** The header chip: [text, on?]. Same rules as the old page (Upcoming · Today · Live · Final · Results). */
+/** The header chip: [text, on?]. Same rules as the old page (Upcoming, Today, Live, Final, Results). */
 export function chip(e: EventDoc, groups: Group[], now = new Date()): [string, boolean] {
   if (e.locked) return ['Final', false];
   const ph = dayPhase(e, now), tee = teeInfo(groups).txt;
   if (ph === 'before') {
     const md = new Date(e.date + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' });
-    return [`Upcoming · ${md}${tee ? ' · ' + tee : ''}`, false];
+    return [`Upcoming, ${md}${tee ? ', ' + tee : ''}`, false];
   }
   if (ph === 'after' && (e.visibility === 'live' || revealed(e, now.getTime()))) return ['Final', false];
-  if (ph === 'today' && !liveNow(e, groups, now)) return [`Today · ${tee}`, false];
+  if (ph === 'today' && !liveNow(e, groups, now)) return [`Today, ${tee}`, false];
   if (e.visibility === 'live') return ['Live', true];
   if (revealed(e, now.getTime())) return ['Results posted', true];
   if (e.visibility === 'scheduled' && e.revealAt) return [`Results ${fmtWhen(e.revealAt)}`, false];

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import pkg from './package.json';
+import { lightOnly } from './lightonly';
 
 // Firebase loads from Google's CDN (www.gstatic.com) instead of being bundled, which keeps
 // ~130 KB per visit off Vercel. Same approach as the old tryouts page. The CDN version is
@@ -19,7 +20,7 @@ const firebaseCdn: Record<string, string> = {
 // `npm run build` writes the live page to ../site/index.html (committed, served by Vercel).
 // `npm run build:demo` writes a preview with example data and no Firebase.
 export default defineConfig(({ mode }) => ({
-  plugins: [preact(), viteSingleFile()],
+  plugins: [preact(), viteSingleFile(), ...(mode === 'demo' ? [lightOnly] : [])],
   define: { __DEMO__: JSON.stringify(mode === 'demo') },
   build: {
     outDir: '../site',

@@ -4,31 +4,36 @@ import { useState } from 'preact/hooks';
 import {
   addAdmin, addGroup, addPlayers, addTeam, autofill, deleteGroup, deleteTeam, downloadCsv, editEvent, movePlayer, moveTeam, newGroupCode,
   removeAdmin, removePlayer, renamePlayer, reopenGroup, resetPhones, resetScorers, saveCourse, saveEvent, setCardHole, setHole, setMatchHole,
-  setMatchPlayer, setPar, saveYearToHistory, goPage, setPlayer, setStatus, startNewEvent, teamsFromGroups, updateGroup, useSavedCourse,
+  setMatchPlayer, setPar, saveYearToHistory, goPage, setPlayer, setPlayerView, setStatus, startNewEvent, teamsFromGroups, updateGroup, useSavedCourse,
 } from './actions';
 import { Boards, MatchList, Scorecard } from './Boards';
 import { OWNER_EMAIL, SITE } from './config';
 import { Look } from './Look';
 import { sharePairings, shareResults } from './share';
-import { FORMATS, MTYPES, fmtOf, isRyder, isTeam, nH, parOf, sideName, SW, TEAM_FORMATS, oneBallAt, playerBall, splitOn, teamBall } from './lib/event';
-import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, fmtPar, fmtPts, hasCardScores, layoutOf, line, matchWith, mNames, mstatus, namesOf, resultKey, roundOf, strokeKey, unitsIn } from './lib/scoring';
-import { fmtAgo, fmtWhen, noMatchMsg } from './lib/time';
+import { FORMATS, MTYPES, fmtOf, isRyder, isTeam, nH, parOf, sideName, SW, TEAM_FORMATS, playerBall, splitOn, teamBall } from './lib/event';
+import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, fmtPts, hasCardScores, layoutOf, line, matchWith, mNames, mstatus, namesOf, resultKey, roundOf, strokeKey, unitsIn } from './lib/scoring';
+import { parText } from './lib/words';
+import { dayPhase, fmtAgo, fmtWhen, noMatchMsg, revealed } from './lib/time';
 import type { EventDoc, FormatKey, Group, MatchLayout, MatchResult, MatchType, Team } from './lib/types';
 import { C, E, S, emit, groupById, scorersOf, EVENT_PATH, teamById, toast, unitById, type Tab } from './state';
-import { Back, Confirm, Foot, Header, Lock, Picker, SecHead, Seg, Switch } from './ui';
-import { NINE_NAMES, crosswinds, ninesOf } from './lib/courses';
-import { HomeHead } from './Head';
+import { Act, Confirm, Flip, Foot, Lock, Picker, SecHead, Seg, SubHead, Switch, logoOf } from './ui';
+import { NINE_NAMES, courseText, crosswinds, ninesOf } from './lib/courses';
+import { pageLogo } from './Head';
 
 export function OrgEvent() {
   if (S.view === 'edit') return isRyder(E()) ? <EditMatch /> : <EditUnit />;
-  const ryder = isRyder(E());
+  const ryder = isRyder(E()), logo = pageLogo(logoOf(E()));
   const tabs: [Tab, string][] = [['board', 'Board'], ['field', ryder ? 'Players' : 'Field'], ['groups', ryder ? 'Matches' : 'Groups'], ['scores', 'Scores'], ['look', 'Look'], ['settings', 'Settings']];
   const Body = { board: OrgBoard, field: Field, groups: ryder ? Matches : Groups, scores: OrgScores, look: Look, settings: Settings }[S.tab] || OrgBoard;
   return (
     <>
-      <HomeHead />
+      <header class="xh"><div class="wrap">
+        <div class="xh-top">{logo ? <img src={logo} alt="" /> : null}<h1>{E().name}</h1>
+          <a class="xh-link" href="/history" onClick={ev => { ev.preventDefault(); goPage('history'); }}>History</a>
+          {S.canOrg ? <button type="button" class="xh-link" onClick={() => setPlayerView(true)}>Player view</button> : null}</div>
+        <nav class="tabs" aria-label="Exec sections">{tabs.map(([k, l]) => <button class={S.tab === k ? 'on' : ''} aria-current={S.tab === k ? 'page' : undefined} onClick={() => { S.tab = k; S.view = 'home'; S.confirm = null; emit(); }}>{l}</button>)}</nav>
+      </div></header>
       <main><div class="wrap">
-        <nav class="tabs" aria-label="Exec sections">{tabs.map(([k, l]) => <button class={S.tab === k ? 'on' : ''} onClick={() => { S.tab = k; S.view = 'home'; S.confirm = null; emit(); }}>{l}</button>)}</nav>
         {S.evReady && !S.ev ? <Lock title="No event loaded">Check your signal. If this is a brand-new site, the event is made as soon as you’re online.</Lock> : <Body />}
       </div></main>
       <Foot />
@@ -39,24 +44,32 @@ export function OrgEvent() {
 export const linkOf = () => SITE + (EVENT_PATH === '/' ? '' : EVENT_PATH);
 function copyLink() {
   const link = linkOf();
-  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('Link copied')).catch(() => toast('Press and hold the link to copy it'));
+  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('Link copied')).catch(() => toast(link));
 }
 
 function OrgBoard() {
-  const e = E();
-  const visLbl = ({ hidden: 'Hidden from players', live: 'Live for players', scheduled: e.revealAt ? `Posts ${fmtWhen(e.revealAt)}` : 'Scheduled', published: 'Posted for players' } as Record<string, string>)[e.visibility] || '';
-  const shown = e.visibility === 'live' || e.visibility === 'published';
+  const e = E(), shown = revealed(e), over = dayPhase(e) === 'after', what = isRyder(e) ? 'match' : 'group';
+  const later = e.visibility === 'scheduled' && !!e.revealAt && !shown;
   return (
     <>
-      <div class="share" style="margin-top:12px"><code>{linkOf()}</code><button class="btn" onClick={copyLink}>Copy link</button></div>
-      <div class="srow"><div><b>Player view: {visLbl}</b><small>You always see the full live board.</small></div>
-        {shown ? <button class="btn" onClick={() => { saveEvent({ visibility: 'hidden' }); toast('Leaderboard hidden'); }}>Hide</button>
-          : <button class="btn primary" onClick={() => { saveEvent({ visibility: 'published' }); toast('Results posted'); }}>Post results</button>}</div>
-      <div class="srow"><div><b>Scoring: {e.hold ? 'Not open yet' : e.locked ? 'Locked' : 'Open'}</b><small>{e.hold ? 'Players can find their match but can’t keep score.' : 'Players can keep score.'}</small></div>
-        {e.hold ? <button class="btn primary" onClick={() => { saveEvent({ hold: false }); toast('Scoring is open'); }}>Open scoring</button>
-          : <button class="btn" onClick={() => { saveEvent({ hold: true }); toast('Scoring on hold'); }}>Hold scoring</button>}</div>
+      <div class="x-list">
+        {e.locked
+          ? <button type="button" class="x-sw" onClick={() => { S.tab = 'settings'; emit(); window.scrollTo(0, 0); }}><span><b>Scoring is locked</b><small>Scores can’t change. Unlock it in Settings.</small></span><i class="x-go" aria-hidden="true">›</i></button>
+          : <Flip on={!e.hold} label={e.hold ? 'Scoring isn’t open yet' : 'Scoring is open'} note={e.hold ? `Players can find their ${what} but can’t score yet.` : 'Players can keep score.'}
+              onClick={() => { saveEvent({ hold: !e.hold }); toast(e.hold ? 'Scoring is open' : 'Scoring on hold'); }} />}
+        <Flip on={shown} label={shown ? 'Players see the leaderboard' : 'The leaderboard is hidden'}
+          note={shown ? (over ? 'The results are posted.' : 'It updates as scores come in.') : later ? `Only the exec sees it. Posts ${fmtWhen(e.revealAt)}.` : 'Only the exec sees it.'}
+          onClick={() => { saveEvent({ visibility: shown ? 'hidden' : over ? 'published' : 'live' }); toast(shown ? 'Leaderboard hidden' : over ? 'Results posted' : 'Leaderboard is showing'); }} />
+      </div>
       <Boards orgView={true} />
-      <div class="helper"><button class="btn" onClick={() => { shareResults(); }}>Save results picture</button><button class="btn" onClick={downloadCsv}>Export results (CSV)</button><PairingsButtons /></div>
+      <SecHead title="Share and save" />
+      <div class="x-list">
+        <Act onClick={copyLink}>Copy the page link</Act>
+        {S.groups.length ? <Act onClick={() => { sharePairings(false); }}>Share pairings</Act> : null}
+        {S.groups.length && e.codes ? <Act onClick={() => { sharePairings(true); }}>Share pairings with codes</Act> : null}
+        <Act onClick={() => { shareResults(); }}>Save results picture</Act>
+        <Act onClick={downloadCsv}>Export CSV</Act>
+      </div>
     </>
   );
 }
@@ -84,7 +97,7 @@ function Field() {
   if (ryder) {
     return (
       <>
-        <SecHead top title="Players" small={`${ps.filter(p => p.side === 'A').length} ${sideName(e, 'A')} · ${ps.filter(p => p.side === 'B').length} ${sideName(e, 'B')}`} />
+        <SecHead top title="Players" small={`${ps.filter(p => p.side === 'A').length} ${sideName(e, 'A')}, ${ps.filter(p => p.side === 'B').length} ${sideName(e, 'B')}`} />
         <BulkAdd />
         {ps.map(p => <div class="frow">
           <input type="text" id={'pn-' + p.id} value={p.name} aria-label="Player name" onInput={ev => renamePlayer(p.id, (ev.target as HTMLInputElement).value)} />
@@ -112,12 +125,11 @@ function Field() {
         <div class="inline"><button class="btn primary" onClick={addTeam}>+ Add team</button>
           {groups.length ? <Confirm id="tfg" cls="btn" label="Make each group a team" again="Tap again: one team per group" onYes={teamsFromGroups} /> : null}</div>
         {teams.map((t: Team) => <div class="gcard">
+          <div class="top"><b>{t.name}</b><Confirm id={'delt:' + t.id} label="Delete team" onYes={() => deleteTeam(t.id)} /></div>
           <div class="inline">
-
             {teamBall(e) ? <div class="field"><label for={'tg-' + t.id}>Group</label><select id={'tg-' + t.id} value={t.groupId || ''} onChange={ev => moveTeam(t.id, (ev.target as HTMLSelectElement).value)}>{gopts}</select></div> : null}
           </div>
-          <div class="toprow"><small class="note">{S.players.filter(p => p.teamId === t.id).map(p => p.name).join(', ') || 'No players yet'}</small>
-            <Confirm id={'delt:' + t.id} label="Delete team" onYes={() => deleteTeam(t.id)} /></div>
+          {S.players.some(p => p.teamId === t.id) ? null : <small class="note">No players yet</small>}
         </div>)}
       </> : null}
     </>
@@ -126,7 +138,7 @@ function Field() {
 
 function CodeAndDelete({ g, what }: { g: Group; what: 'match' | 'group' }) {
   return <div class="top"><b>{g.name}</b>
-    {E().codes ? <span class="code">Code <strong>{S.codes[g.id] || '····'}</strong> <button class="link" onClick={() => newGroupCode(g.id)}>New code</button></span> : null}
+    {E().codes ? <span class="code">Code <strong>{S.codes[g.id] || 'none yet'}</strong> <button class="link" onClick={() => newGroupCode(g.id)}>New code</button></span> : null}
     <Confirm id={'delg:' + g.id} label={what === 'match' ? 'Delete match' : 'Delete group'} again={what === 'match' ? 'Tap again to delete' : 'Tap again to delete group'} onYes={() => deleteGroup(g.id)} /></div>;
 }
 function Submitted({ g }: { g: Group }) {
@@ -134,8 +146,8 @@ function Submitted({ g }: { g: Group }) {
 }
 function Scorers({ g }: { g: Group }) {
   const n = scorersOf(g).length;
-  return <><div class="srow" style="border:0;padding:0"><div><b>Scorers</b><small>{n ? `${n} ${n === 1 ? 'phone' : 'phones'} keeping score` : 'Nobody yet'}</small></div>
-    <span class="hdr-r">{n ? <button class="btn" onClick={() => resetScorers(g.id)}>Reset scorers</button> : null}<Confirm id={'rg:' + g.id} cls="btn" label="Reset phones" onYes={() => resetPhones(g.id)} /></span></div><p class="note">Reset scorers: phones stay in this group, but must tap “I’ll keep score” again. Reset phones: removes this group’s phone links; players must find and join their group again. Scores stay.</p></>;
+  return <><div class="srow" style="border:0;padding:0"><div><b>Scorers</b><small>{n ? `${n} ${n === 1 ? 'phone' : 'phones'}` : 'Nobody yet'}</small></div>
+    <span class="hdr-r">{n ? <button class="btn" onClick={() => resetScorers(g.id)}>Reset scorers</button> : null}<Confirm id={'rg:' + g.id} cls="btn" label="Reset phones" onYes={() => resetPhones(g.id)} /></span></div><p class="note">Reset scorers: someone else can keep score. Reset phones: players find their group again. Scores stay.</p></>;
 }
 const StartHole = ({ g }: { g: Group }) => (
   <div class="field"><label for={'gs-' + g.id}>Starting hole</label><select id={'gs-' + g.id} value={String(+(g.start || 1))} onChange={ev => updateGroup(g.id, { start: +(ev.target as HTMLSelectElement).value })}>
@@ -257,7 +269,7 @@ function MatchLayoutFields({ g }: { g: Group }) {
       {cts.length > 1 || lay !== 'all' ? <p class="note" style="margin:0">{cts.length > 1 ? `${cts.length} matches, ${fmtPts(cts.reduce((t, x) => t + x.pts, 0))} points: ` : ''}{cts.map(ct => `${[PARTS[ct.part], MTYPES[ct.type]].filter(Boolean).join(' ')} (${namesOf(c, ct.a)} v ${namesOf(c, ct.b)})`).join('; ')}.
         {cts.some(ct => ct.type === 'stroke') ? ' Stroke play: each side adds its players’ scores; lower total wins.' : ''}
         {lay === 'split' && t2 === 'singles' && !two && (a.length > 1 || b.length > 1) ? ' Back-nine singles need two players on each side.' : ''}</p> : null}
-      {locked && nH(e) === 18 ? <p class="note" style="margin:0">Scores are in, so the holes and back-nine setup are locked (changing them would move the results to other matches). To change it, clear this match’s holes in Scores first.</p> : null}
+      {locked && nH(e) === 18 ? <p class="note" style="margin:0">Scores are in, so this setup is locked. Clear this match’s holes in Scores to change it.</p> : null}
     </>
   );
 }
@@ -273,8 +285,8 @@ function OrgScores() {
       <div class="list">{us.length ? us.map(u => {
         const l = line(c, u), g = groupById(u.groupId);
         return <button class="mrow" style="grid-template-columns:1fr auto" onClick={() => { S.editId = u.id; S.view = 'edit'; emit(); window.scrollTo(0, 0); }}>
-          <div class="pair"><span>{u.name}{u.status ? <span class="tag">{u.status}</span> : null}</span><span class="sub" style="text-transform:none;letter-spacing:0">{g ? g.name : 'No group'}</span></div>
-          <div class="stat"><span class="pill">{l.thru ? (fmtOf(e) === 'stableford' ? l.pts + ' pts' : fmtPar(l.rel)) : '—'}</span><span class="sub">{l.thru ? (g && g.submitted ? 'Submitted' : l.done ? 'Final' : 'Thru ' + l.thru) : 'No scores'}</span></div>
+          <div class="pair"><span>{u.name}{u.status ? <span class="tag">{u.status}</span> : null}</span><span class="sub">{g ? g.name : 'No group'}</span></div>
+          <div class="stat">{l.thru ? <><span class="pill">{fmtOf(e) === 'stableford' ? l.pts + ' pts' : parText(l.rel)}</span><span class="sub">{g && g.submitted ? 'Submitted' : l.done ? 'Final' : 'Thru ' + l.thru}</span></> : <span class="sub">Not started</span>}</div>
         </button>;
       }) : <div class="empty"><b>Nobody entered yet</b><span>Add players in Field.</span></div>}</div>
     </>
@@ -290,7 +302,7 @@ function EditMatch() {
   if (cts.length > 1 || cts[0].part !== 'all' || cts[0].type === 'stroke') return <EditCard g={g} />;
   return (
     <>
-      <Header><Back label="← Back" eyebrow="Edit match" onClick={backToOrg} /><h1 class="evname">{mNames(c, g, 'A')} vs {mNames(c, g, 'B')}</h1><p class="meta">{st.label} · {st.sub}</p></Header>
+      <SubHead back={S.tab === 'board' ? 'Board' : 'Scores'} onBack={backToOrg} title={`${mNames(c, g, 'A')} vs ${mNames(c, g, 'B')}`}>{st.thru ? `${st.label}, ${st.sub}` : 'Not started'}</SubHead>
       <main><div class="wrap form"><div class="pars">{Array.from({ length: nH(e) }, (_, i) => (
         <label for={'mh-' + (i + 1)}>{i + 1}<select id={'mh-' + (i + 1)} value={(h0['h' + (i + 1)] as string) || ''} onChange={ev => setMatchHole(g, i + 1, ((ev.target as HTMLSelectElement).value || null) as MatchResult | null)}>
           <option value="">–</option><option value="A">{sideName(e, 'A').replace(/^team\s+/i, '').slice(0, 6)}</option><option value="H">Half</option><option value="B">{sideName(e, 'B').replace(/^team\s+/i, '').slice(0, 6)}</option></select></label>
@@ -305,10 +317,10 @@ function EditCard({ g }: { g: Group }) {
   const e = E(), c = C(), st = mstatus(c, g), h0 = (S.scores[g.id] || {}).holes || {}, cts = contestsOf(e, g);
   return (
     <>
-      <Header><Back label="← Back" eyebrow={`Edit match · ${cardLabel(e, g)}`} onClick={backToOrg} /><h1 class="evname">{mNames(c, g, 'A')} vs {mNames(c, g, 'B')}</h1><p class="meta">{st.label} · {st.sub}</p></Header>
+      <SubHead back={S.tab === 'board' ? 'Board' : 'Scores'} onBack={backToOrg} title={`${mNames(c, g, 'A')} vs ${mNames(c, g, 'B')}`}>{cardLabel(e, g)}, {st.sub === 'Not started' ? 'not started' : `${st.label}, ${st.sub}`}</SubHead>
       <main><div class="wrap form">{cts.map(ct => {
         const cs = contestStatus(c, g, ct), hs = [...ct.holes].sort((x, y) => x - y);
-        return <div class="field"><label>{[PARTS[ct.part], MTYPES[ct.type]].filter(Boolean).join(' · ')}: {namesOf(c, ct.a)} vs {namesOf(c, ct.b)} · {cs.label}</label>
+        return <div class="field"><label>{[PARTS[ct.part], MTYPES[ct.type]].filter(Boolean).join(', ')}: {namesOf(c, ct.a)} vs {namesOf(c, ct.b)}{cs.sub === 'Not started' ? '' : ', ' + cs.label}</label>
           {ct.type === 'stroke'
             ? [...ct.a, ...ct.b].map(pid => <div class="pars"><span class="note" style="grid-column:1/-1">{namesOf(c, [pid])}</span>{hs.map(h => <label for={`sk-${h}-${pid}`}>{h}<input type="number" inputMode="numeric" min={1} max={15} id={`sk-${h}-${pid}`} value={(h0[strokeKey(h, pid)] as number) || ''}
                 onInput={ev => { const v = (ev.target as HTMLInputElement).value.trim(), n = +v; setCardHole(g, strokeKey(h, pid), v === '' ? null : (n >= 1 && n <= 15 ? n : null)); }} /></label>)}</div>)
@@ -328,14 +340,13 @@ function EditUnit() {
   const isT = !!teamById(u.id), l = line(C(), u);
   return (
     <>
-      <Header><Back label="← Back" eyebrow="Edit scores" onClick={backToOrg} /><h1 class="evname">{u.name}</h1>
-        <p class="meta">{l.thru ? `${fmtOf(e) === 'stableford' ? l.pts + ' pts' : fmtPar(l.rel)} · ${l.strokes} strokes · ${l.done ? 'Final' : 'thru ' + l.thru}` : 'No scores yet'}</p></Header>
+      <SubHead back={S.tab === 'board' ? 'Board' : 'Scores'} onBack={backToOrg} title={u.name}>{l.thru ? `${fmtOf(e) === 'stableford' ? l.pts + ' pts' : parText(l.rel)}, ${l.strokes} strokes, ${l.done ? 'final' : 'thru ' + l.thru}` : 'Not started'}</SubHead>
       <main><div class="wrap form">
         {isT ? null : <div class="field"><label for="ep-name">Player name</label><input type="text" id="ep-name" value={u.name} onInput={ev => renamePlayer(u.id, (ev.target as HTMLInputElement).value)} /></div>}
         <div class="field"><label>Status</label><Seg value={u.status || ''} opts={[['', 'Playing'], ['WD', 'WD (withdrew)'], ['DQ', 'DQ']]} onPick={v => setStatus(u.id, v)} /></div>
-        <div class="field"><label>Scores (saves as you type)</label>
+        <div class="field"><label>Scores</label>
           <Scorecard units={[u]} editable={(x, h, v) => { clearTimeout(cellT[x.id + h]); cellT[x.id + h] = setTimeout(() => { const n = +v.trim(); setHole(x.id, h, v.trim() === '' ? null : (n >= 1 && n <= 15 ? n : null)); }, 600); }} /></div>
-        <p class="note">Clear a box to remove that hole’s score.</p>
+        <p class="note">Saves as you type. Clear a box to remove a score.</p>
       </div></main>
     </>
   );
@@ -351,8 +362,8 @@ function Settings() {
   return (
     <div class="form" style="padding-top:12px">
       <SecHead title="Format" />
-      <Seg value={f} opts={Object.entries(FORMATS).map(([k, v]) => [k as FormatKey, v.short])} onPick={v => saveEvent({ format: v })} />
-      <p class="note">{FORMATS[f].desc}{S.groups.length || S.players.length ? ' Changing the format keeps your players and groups.' : ''}</p>
+      <Seg cls="thirds" value={f} opts={Object.entries(FORMATS).map(([k, v]) => [k as FormatKey, v.short])} onPick={v => saveEvent({ format: v })} />
+      <p class="note">{FORMATS[f].desc}</p>
       {f === 'team' ? <><div class="inline">
         <div class="field"><label for="s-countN">Scores that count</label><input type="number" id="s-countN" min={1} max={10} value={+e.countN || 2} onInput={ev => editEvent({ countN: Math.max(1, +(ev.target as HTMLInputElement).value || 1) })} /></div>
         <div class="field"><label>Counted</label><Seg value={e.countMode} opts={[['hole', 'Best per hole'], ['round', 'Best rounds']]} onPick={v => saveEvent({ countMode: v })} /></div></div>
@@ -364,10 +375,10 @@ function Settings() {
         <div class="field"><label for="s-sideB">Side 2 name</label><input type="text" id="s-sideB" value={e.sideB} onInput={txt('sideB')} />{swatches('colorB', 'white')}</div></div> : null}
       {ryder ? <>
         <div class="field"><label for="s-nmt">Message before matches are posted</label><input type="text" id="s-nmt" value={e.noMatchTitle || ''} placeholder="Pairings coming soon" onInput={txt('noMatchTitle')} /></div>
-        <div class="field"><label for="s-nmx">Details (optional)</label><textarea id="s-nmx" placeholder={noMatchMsg({ date: e.date })[1]} value={e.noMatchText || ''} onInput={txt('noMatchText')} /><small class="note">Players see this until the first match is added. Leave both blank for the default.</small></div></> : null}
+        <div class="field"><label for="s-nmx">Details (optional)</label><textarea id="s-nmx" placeholder={noMatchMsg({ date: e.date })[1]} value={e.noMatchText || ''} onInput={txt('noMatchText')} /><small class="note">Shows until the first match is added.</small></div></> : null}
       {TEAM_FORMATS.includes(f) && nH(e) === 18 ? <div class="field"><label for="s-f2">Back 9 format</label><select id="s-f2" value={splitOn(e) ? e.format2 : ''} onChange={ev => saveEvent({ format2: ((ev.target as HTMLSelectElement).value || '') as FormatKey })}>
         <option value="">Same as the front 9</option>{TEAM_FORMATS.filter(k => k !== f).map(k => <option value={k}>{FORMATS[k].label}</option>)}</select>
-        <small class="note">{splitOn(e) ? `Front 9 ${FORMATS[f].label.toLowerCase()}, back 9 ${FORMATS[e.format2!].label.toLowerCase()}. Teams stay the same all round.${teamBall(e) ? ' On the ' + (oneBallAt(e, 1) ? 'front' : 'back') + ' nine the team enters one score, so give each team its group in Field.' : ''}` : 'Play the back nine in another team format, e.g. best ball then scramble.'}</small></div> : null}
+        <small class="note">{splitOn(e) ? `Front 9 ${FORMATS[f].label.toLowerCase()}, back 9 ${FORMATS[e.format2!].label.toLowerCase()}. ${teamBall(e) ? 'Give each team its group in Field.' : ''}` : 'For example, best ball then scramble.'}</small></div> : null}
       {playerBall(e) && isTeam(e) && !isRyder(e) ? sw('showIndividual', 'Show individual leaderboard too', 'Players also see their own standings.') : null}
 
       <SecHead title="Leaderboard" />
@@ -379,26 +390,26 @@ function Settings() {
       <SecHead title="Round" />
       <CrosswindsPick />
       <div class="inline"><div class="field"><label for="s-date">Date</label><input type="date" id="s-date" value={e.date} onInput={txt('date')} /></div>
-        <div class="field"><label for="s-course">Course</label><input type="text" id="s-course" value={e.course} onInput={txt('course')} /></div></div>
+        <div class="field"><label for="s-course">Course</label><input type="text" id="s-course" value={courseText(e.course)} onInput={txt('course')} /></div></div>
       <div class="field"><label>Holes</label><Seg value={nH(e)} opts={[[9, '9 holes'], [18, '18 holes']]} onPick={v => { const cw = ninesOf(e.course); saveEvent({ holes: +v, ...(cw.length ? crosswinds(cw[0], +v === 18 ? cw[1] : '', e.pars || []) : {}) }); }} /></div>
-      <div class="srow"><div><b>Saved course</b><small>{S.savedCourse ? `${S.savedCourse.course || 'Unnamed course'} · par ${(S.savedCourse.pars || []).slice(0, 18).reduce((a, b) => a + (+b || 0), 0)}` : 'Standard par 72 (built in)'}</small></div>
+      <div class="srow"><div><b>Saved course</b><small>{S.savedCourse ? `${courseText(S.savedCourse.course) || 'Unnamed course'}, par ${(S.savedCourse.pars || []).slice(0, 18).reduce((a, b) => a + (+b || 0), 0)}` : 'Standard par 72 (built in)'}</small></div>
         <span class="hdr-r"><button class="btn" onClick={useSavedCourse}>Use saved</button><button class="btn" onClick={saveCourse}>Save current</button></span></div>
       <div class="field"><label>Par for each hole ({Array.from({ length: nH(e) }, (_, i) => parOf(e, i + 1)).reduce((a, b) => a + b, 0)} total)</label>
         <div class="pars">{Array.from({ length: nH(e) }, (_, i) => <label for={'par-' + (i + 1)}>{i + 1}<select id={'par-' + (i + 1)} value={String(parOf(e, i + 1))} onChange={ev => setPar(i + 1, +(ev.target as HTMLSelectElement).value)}>{[3, 4, 5, 6].map(v => <option value={String(v)}>{v}</option>)}</select></label>)}</div></div>
 
       <SecHead title="Scoring & access" />
-      {sw('codes', 'Require group codes', 'Players need a 4-digit code to join a group. Codes show in Groups.')}
-      {sw('hold', 'Hold scoring (before the round)', 'Players can find their match but can’t keep score yet. Turn it off when you’re ready to play.')}
-      {sw('locked', 'Lock scoring', 'Stops players from changing scores and marks the event final.')}
+      {sw('codes', 'Require group codes', 'Players need a 4-digit code to join a group.')}
+      {sw('hold', 'Hold scoring (before the round)', 'Players can find their group but can’t score yet.')}
+      {sw('locked', 'Lock scoring', 'Players can’t change scores, and the event is marked final.')}
       <ExecList />
 
       <SecHead title="History" />
-      <p class="note">Puts this year on the History page: the winners and every team’s finish from the leaderboard. Doing it again later just updates the same year. You can add a photo and a note on the History page.</p>
+      <p class="note">Adds the winners and every team’s finish. Saving again updates the same year.</p>
       <div class="inline"><button class="btn primary" onClick={() => { saveYearToHistory().then(() => toast((+(E().date || '').slice(0, 4) || new Date().getFullYear()) + ' saved to History')).catch(err => toast(err?.message || 'Couldn’t save. Try again.')); }}>Save this year to History</button>
         <button class="btn" onClick={() => goPage('history')}>Open History</button></div>
 
       <SecHead title="Start a new event" />
-      <p class="note">When the tournament is done, save it to the History page (it keeps the whole leaderboard), save the picture and the CSV if you want them, then start next year’s. This erases the scores, players, {ryder ? 'matches' : 'teams and groups'} and phone links. The name, look, format, course, pars and the History page stay. It can’t be undone.</p>
+      <p class="note">This erases the scores, players, {ryder ? 'matches' : 'teams, groups'} and phone links, and it can’t be undone. Save this year to History first.</p>
       <div class="inline"><button class="btn" onClick={() => { shareResults(); }}>Save results picture</button><button class="btn" onClick={downloadCsv}>Export results (CSV)</button></div>
       <div class="inline">
         <button class="btn danger" onClick={() => confirmReset('Start a new event?', 'This permanently erases scores, players, teams, matches and phone links. The name, look, format, course, pars, exec access and the History page stay. Save this year to History first.', [{label: 'Export results (CSV)', run: downloadCsv}], startNewEvent)}>Start a new event</button></div>
@@ -421,9 +432,9 @@ function CrosswindsPick() {
         <Seg value={front} opts={NINE_NAMES.map(x => [x, x] as [string, string])} onPick={pickFront} /></div>
       {n9 ? null : <div class="field"><label>Back nine</label>
         <Seg value={back} opts={NINE_NAMES.filter(x => x !== front).map(x => [x, x] as [string, string])} onPick={pickBack} /></div>}
-      <small class="note">{front && (back || n9) ? `Pars are set for ${n9 ? front : front + ' then ' + back} (par ${(e.pars || []).slice(0, nH(e)).reduce((a, b) => a + (+b || 0), 0)}). Tap a nine again to un-pick it.`
-        : front || back ? `Pick the ${front ? 'back' : 'front'} nine too. Tap a nine again to un-pick it.`
-        : 'Pick the nines once you know them on the day. The course name and every par fill in.'}{played ? ' Scores already entered stay on their hole numbers.' : ''}</small>
+      <small class="note">{front && (back || n9) ? `Par ${(e.pars || []).slice(0, nH(e)).reduce((a, b) => a + (+b || 0), 0)}. Tap a nine again to un-pick it.`
+        : front || back ? `Pick the ${front ? 'back' : 'front'} nine too.`
+        : 'The course name and pars fill in.'}{played ? ' Scores already entered stay on their hole numbers.' : ''}</small>
     </div>
   );
 }
@@ -433,10 +444,10 @@ export function ExecList() {
   return (
     <>
       <SecHead title="Exec" />
-      <p class="note">{OWNER_EMAIL} is always on the exec. Add a Google email to give someone the same access.</p>
+      <p class="note">{OWNER_EMAIL} is always on the exec. Add a Google email to give someone access.</p>
       {S.admins.map(a => <div class="srow"><div><b>{a}</b></div><button class="link" onClick={() => removeAdmin(a)}>Remove</button></div>)}
       <form class="pinbox" onSubmit={ev => { ev.preventDefault(); if (addAdmin(v)) setV(''); }}>
-        <input type="email" placeholder="coach@gmail.com" aria-label="Exec email" value={v} onInput={ev => setV((ev.target as HTMLInputElement).value)} /><button class="btn" type="submit">Add</button>
+        <input type="email" placeholder="name@gmail.com" aria-label="Exec email" value={v} onInput={ev => setV((ev.target as HTMLInputElement).value)} /><button class="btn" type="submit">Add</button>
       </form>
     </>
   );

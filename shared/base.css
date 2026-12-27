@@ -1,13 +1,13 @@
 
 /* Layout: UNH Golf look — Athletics Blue scoreboard band with the wildcat golfer and a halftone edge,
-   white (or navy in dark mode) working area below; square edges, Big Shoulders for headings and numbers, Public Sans for text, Plex Mono for hole numbers. */
+   white (or navy in dark mode) working area below; Archivo throughout (this site; redesign.css). */
 :root{color-scheme:light;
   --athletics:#041e42; --royal:#003594; --coolgray:#bbbcbc; --white:#ffffff; --black:#000000;
   --ground:#ffffff; --panel:rgba(187,188,188,.22); --ink:#041e42; --muted:#4f627b; --rule:#bbbcbc; --surface:#ffffff;
   --band:#041e42; --onband:#ffffff; --bandmuted:#bbbcbc; --bandrule:rgba(187,188,188,.45); --danger:#9e1b32;
-  --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
-  --cond:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --display:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cond:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --ground:#041e42; --panel:rgba(255,255,255,.07); --ink:#ffffff; --muted:#bbbcbc; --rule:rgba(187,188,188,.45); --surface:#0a2550;
@@ -122,8 +122,7 @@ button.mrow:hover{background:var(--panel)}
 .band .sw.a{box-shadow:0 0 0 1.5px var(--a-edge-d)} .band .sw.b{box-shadow:0 0 0 1.5px var(--b-edge-d)}
 .confirm{border-top:2px solid var(--ink);padding-top:16px;display:flex;flex-direction:column;gap:14px}
 .confirm h2{margin:0;font-family:var(--display);font-weight:800;font-size:32px;text-transform:uppercase;line-height:1}
-.confirm .side2{border-left:6px solid var(--a);padding-left:12px;font-weight:600;font-size:17px;display:flex;flex-direction:column;box-shadow:-6px 0 0 0 transparent}
-.confirm .side2.b{border-left-color:var(--b)}
+.confirm .side2{border:1px solid var(--rule);border-radius:10px;padding:12px 14px;font-weight:600;font-size:17px;display:flex;flex-direction:column}
 .confirm .side2 small{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:600}
 
 /* Scoring view */

@@ -20,18 +20,23 @@ export function crosswinds(front: string, back?: string, rest: number[] = []): {
   const keep = (i: number) => +rest[i] || 4;
   const pars = [...(f ? NINES[f] : Array.from({ length: 9 }, (_, i) => keep(i))), ...(b ? NINES[b] : Array.from({ length: 9 }, (_, i) => keep(9 + i)))];
   const name = f && b ? f + ' / ' + b : f ? f : b ? 'back nine ' + b : '';
-  return { course: name ? `${CLUB} · ${name}` : CLUB_NAME, pars };
+  return { course: name ? `${CLUB}, ${name}` : CLUB_NAME, pars };
 }
 
-/** Which nines the saved course name points to ([] = not a Crosswinds course). */
+/** Which nines the saved course name points to ([] = no nines in it). Reads "Crosswinds, Jones / Ouimet" and the older
+    "Crosswinds · Jones / Ouimet". */
 export function ninesOf(course: string | undefined): string[] {
-  const m = /^Crosswinds\b.*?·\s*(.+)$/i.exec(course || '');
+  const m = /^Crosswinds\b.*?[·,]\s*(.+)$/i.exec(course || '');
   if (!m) return [];
   const nm = (s: string) => NINE_NAMES.find(n => n.toLowerCase() === s.trim().toLowerCase()) || '';
   const back = /^back nine\s+(.+)$/i.exec(m[1].trim());
-  if (back) return ['', nm(back[1])];
-  return m[1].split('/').map(nm);
+  const nines = back ? ['', nm(back[1])] : m[1].split('/').map(nm);
+  return nines.some(Boolean) ? nines : []; // "Crosswinds Golf Club, Plymouth" is a typed name, not a pick
 }
+
+/** A saved course name as people see it. Names saved before Dec 26, 2026 had a middle dot ("Crosswinds · Jones / Ouimet");
+    the saved data stays as it is and only the display changes. */
+export const courseText = (course: string | undefined) => (course || '').replace(/\s*·\s*/g, ', ');
 
 /** Every 18-hole way round, for the History editor's course suggestions. */
 export const ALL_ROUTES = NINE_NAMES.flatMap(a => NINE_NAMES.filter(b => b !== a).map(b => crosswinds(a, b).course));

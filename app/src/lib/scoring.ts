@@ -187,7 +187,7 @@ export function contestStatus(c: Ctx, g: Group, ct: Contest): MatchStatus {
     else { label = ct.type === 'stroke' ? `Won by ${Math.abs(diff)}` : left > 0 ? `${Math.abs(diff)}&${left}` : `${Math.abs(diff)} UP`; if (lead === 'A') pa = P; else pb = P; }
     sub = 'Final';
   } else if (ct.type === 'stroke') { label = lead ? `By ${Math.abs(diff)}` : 'Level'; sub = `Thru ${thru}`; }
-  else { label = lead ? `${Math.abs(diff)} UP` : 'AS'; sub = `Thru ${thru}` + (lead && Math.abs(diff) === left ? ' · Dormie' : ''); }
+  else { label = lead ? `${Math.abs(diff)} UP` : 'AS'; sub = `Thru ${thru}` + (lead && Math.abs(diff) === left ? ', Dormie' : ''); }
   let ja = pa, jb = pb;
   if (!final && thru > 0) { if (!lead) { ja = jb = P / 2; } else if (lead === 'A') ja = P; else jb = P; }
   return { thru, lead, final, label, sub, pa, pb, ja, jb, seq, next: final ? null : seq[thru] ?? null, total: P };
@@ -226,10 +226,10 @@ export const hasCardScores = (c: Ctx, g: Group) => Object.values(unitHoles(c, g.
 
 /** The holes a match card plays, in play order. */
 export const cardHoles = (e: EventDoc, g: Group) => { const hs = new Set(contestsOf(e, g).flatMap(ct => ct.holes)); return holeSeq(e, g.start).filter(h => hs.has(h)); };
-/** "Four-ball", "Front 9 · Four-ball", "Four-ball → Singles". */
+/** "Four-ball", "Front 9, Four-ball", "Four-ball → Singles". */
 export function cardLabel(e: EventDoc, g: Group) {
   const t = (m?: MatchType) => MTYPES[m || 'singles'] || 'Singles', lay = layoutOf(e, g);
-  return lay === 'all' ? t(g.mtype) : lay === 'split' ? `${t(g.mtype)} → ${t(g.mtype2 || 'singles')}` : `${PARTS[lay]} · ${t(g.mtype)}`;
+  return lay === 'all' ? t(g.mtype) : lay === 'split' ? `${t(g.mtype)} → ${t(g.mtype2 || 'singles')}` : `${PARTS[lay]}, ${t(g.mtype)}`;
 }
 export const namesOf = (c: Ctx, pids: string[]) => pids.map(id => c.players.find(p => p.id === id)?.name).filter(Boolean).join(' & ') || 'TBD';
 

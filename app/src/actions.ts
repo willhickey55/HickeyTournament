@@ -1,4 +1,5 @@
 /* Everything that reads or writes the database. Screens call these; they never touch the Api directly. */
+import { courseText } from './lib/courses';
 import type { Api, Unsub, User } from './api/types';
 import { OWNER_EMAIL } from './config';
 import { DEFAULT_EVENT, PARS18, isRyder, sideName, splitOn, teamBall } from './lib/event';
@@ -263,8 +264,8 @@ export function editEvent(patch: Partial<EventDoc>) {
   S.ev = noId({ ...E(), ...patch }); emit();
   debounce('ev', () => { q(() => api().set('events/' + S.eid, S.ev!, false)); });
 }
-export function saveCourse() { const c = { course: E().course || '', pars: [...(E().pars || PARS18)] }; S.savedCourse = c; q(() => api().set('config/course', c, false)); toast('Course and pars saved'); emit(); }
-export function useSavedCourse() { const c = S.savedCourse || { course: '', pars: PARS18 }; saveEvent({ course: c.course, pars: [...c.pars] }); toast('Saved course applied'); }
+export function saveCourse() { const c = { course: courseText(E().course), pars: [...(E().pars || PARS18)] }; S.savedCourse = c; q(() => api().set('config/course', c, false)); toast('Course and pars saved'); emit(); }
+export function useSavedCourse() { const c = S.savedCourse || { course: '', pars: PARS18 }; saveEvent({ course: courseText(c.course), pars: [...c.pars] }); toast('Saved course applied'); }
 export function setPar(h: number, v: number) { const pars = [...(E().pars || PARS18)]; while (pars.length < 18) pars.push(4); pars[h - 1] = v; saveEvent({ pars }); }
 
 /* Start a new event: erases this one completely (scores, players, teams, groups or matches, phone links)
@@ -311,7 +312,7 @@ function rememberScore(id: string, groupId: string, key: string, value: number |
   if (previous === value) return;
   const outcome = value === 'A' || value === 'B' ? sideName(E(), value) + ' won' : value === 'H' ? 'Halved' : value == null ? 'cleared' : String(value);
   // stroke scores say whose they were ("Hole 6 · Alex: 4"), like tryouts and the league (Will, Oct 28)
-  const who = typeof value === 'number' && name ? ' · ' + name.split(' ')[0] : '';
+  const who = typeof value === 'number' && name ? ', ' + name.split(' ')[0] : '';
   lastScore.entry = { made: Date.now(), id, groupId, key, previous, value, hole, at: 0, label: `Hole ${hole}${who}: ${outcome}` }; lastScore.error = ''; setTimeout(emit, UNDO_MS + 50);
 }
 export async function undoLastScore() {
@@ -412,7 +413,7 @@ export function submitScores() {
   const p = api().update(P('groups/' + g.id), { submitted: true, submittedAt: g.submittedAt });
   sends.track(1, p.then(() => {}, () => {}), ['submit:' + g.id]); // shown as waiting; a turned-away submit isn't a failed score
   p.catch(() => { const cur = groupById(g.id); if (cur) cur.submitted = false; submission.error = 'The submit didn’t go through. Check with the exec; the card may be locked.'; emit(); });
-  toast(later ? 'Submitted · sends when you have signal' : 'Scores submitted'); S.view = 'home'; emit(); window.scrollTo(0, 0);
+  toast(later ? 'Submitted, sends when you have signal' : 'Scores submitted'); S.view = 'home'; emit(); window.scrollTo(0, 0);
 }
 
 /* Keep the screen on while scoring. */
@@ -566,7 +567,7 @@ export async function saveYearToHistory(): Promise<string> {
   const c = C(), e = E();
   const rows = teamRows(c).map(r => ({ pos: r.pos, name: '', players: c.players.filter(p => p.teamId === r.u.id).sort(byOrder).map(p => p.name), strokes: r.strokes, rel: r.rel }));
   const year = +(e.date || '').slice(0, 4) || new Date().getFullYear();
-  const entry = entryFromBoard(year, e.date, e.course, rows);
+  const entry = entryFromBoard(year, e.date, courseText(e.course), rows);
   if (!entry) throw new Error('No team scores yet: the leaderboard is empty.');
   const same = S.history.find(h => h.year === year);
   const id = await saveHistory(same ? same.id : null, same ? { ...entry, note: same.note || '', photo: same.photo || '' } : entry);

@@ -29,11 +29,11 @@ export function Look() {
   };
   return (
     <div class="form" style="padding-top:12px">
-      <p class="note">Changes show for everyone right away; the top of this page is what players see.</p>
+      <p class="note">Changes show for everyone right away.</p>
 
       <SecHead title="Header" />
-      <div class="field"><label for="l-name">Event name</label><input type="text" id="l-name" maxLength={80} value={e.name} onInput={txt('name')} /><small class="note">Shows at the top only when there's no picture; also the browser tab and the results picture.</small></div>
-      <div class="field"><label for="l-tag">Tagline (optional)</label><input type="text" id="l-tag" maxLength={120} value={e.tagline || ''} placeholder="The family scramble" onInput={txt('tagline')} /><small class="note">A short line under the name.</small></div>
+      <div class="field"><label for="l-name">Event name</label><input type="text" id="l-name" maxLength={80} value={e.name} onInput={txt('name')} /><small class="note">Shows at the top when there’s no picture.</small></div>
+      <div class="field"><label for="l-tag">Tagline (optional)</label><input type="text" id="l-tag" maxLength={120} value={e.tagline || ''} placeholder="The family scramble" onInput={txt('tagline')} /></div>
 
       <div class="field"><label>Picture at the top</label>
         <div class="logopick">
@@ -45,7 +45,7 @@ export function Look() {
           </div>
           <label class="btn filebtn">{e.logoImg ? 'Upload another' : 'Upload your own'}<input type="file" accept="image/*" onChange={onFile} aria-label="Upload a picture" /></label>
         </div>
-        <small class="note">PNG with a see-through background looks best. It’s shrunk to a small size on your phone.</small></div>
+        <small class="note">A PNG with a see-through background looks best.</small></div>
 
       <SecHead title="Browser tab" />
       <div class="field"><label for="l-tab">Browser tab title</label><input type="text" id="l-tab" maxLength={60} value={e.tabTitle || ''} placeholder={e.name} onInput={txt('tabTitle')} /><small class="note">Leave blank to use the event name.</small></div>

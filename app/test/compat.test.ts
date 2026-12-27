@@ -43,7 +43,7 @@ describe('same results as the old events page', () => {
         const c: Ctx = d;
         if (format === 'ryder') {
           const a = old.cupState(), b = cupState(c);
-          expect({ A: b.A, B: b.B, JA: b.JA, JB: b.JB, winner: b.winner, st: b.st.map(x => [x.label, x.sub]) }).toEqual({ A: a.A, B: a.B, JA: a.JA, JB: a.JB, winner: a.winner, st: a.st.map((x: any) => [x.label, x.sub]) });
+          expect({ A: b.A, B: b.B, JA: b.JA, JB: b.JB, winner: b.winner, st: b.st.map(x => [x.label, x.sub]) }).toEqual({ A: a.A, B: a.B, JA: a.JA, JB: a.JB, winner: a.winner, st: a.st.map((x: any) => [x.label, x.sub.replace(' · ', ', ')]) /* the "·" became a comma, Dec 26 */ });
         } else if (format === 'skins') {
           const a = old.skinsRows(), b = skinsRows(c);
           expect(strip(b.rows)).toEqual(strip(a.rows)); expect(b.carry).toBe(a.carry);
