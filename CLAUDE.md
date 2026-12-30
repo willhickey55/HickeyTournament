@@ -143,3 +143,29 @@ Will: an old score beating a newer one "might actually happen" (two phones on on
   score on it, enter a different score for the same hole on the other, then turn airplane mode off: the later one should stay.
   Also check a plain second score saves (if every save after the first is refused, the new rule is wrong: put back the Nov 26 version
   from the console's rules history).
+
+## Dec 30 catch-up (LIVE: PR #5 merged Dec 30 ~11:10 AM with Will's OK; branch `dec30-catchup` can be deleted; preview https://claude.ai/artifact/W7ojmBgxXY11Q6yzeYAysa)
+Everything Will changed on the UNH sites Dec 29-30, from his patch (applied cleanly on 7a58143), plus the checked Submit. No rules,
+saved-data or scoring changes.
+- Scoring screen: the hole is in the navy band (`ScHead` + `HoleBar` in Scoring.tsx): "← Leaderboard" and the format, "Hole 12" / "Par 4",
+  the holes either side as the arrows, in playing order. No white hole bar, logo row or "You're keeping score" chip. No word after the
+  running score. Bottom button 60px in every state; all holes in = "Review scores" / "All 18 holes are in". Next hole's arrow is drawn (`.sc-arr`).
+- After Next hole the score stays BIG for 5 seconds (`GoBackFloat`: back link, "Birdie", the number). Will turned down a one-line version.
+  More than one team on the card keeps the small bar.
+- `Roll.tsx`: `RollNum` (score rolls up on plus, down on minus; drawing only, the save never waits) and `Fold` (History's Full results).
+  Reduced motion: the patch's `.roll>*{animation:none}` lost to `.roll>.out/.in`; fixed here, still wrong in unh-golf.
+- Tournament day: phones get a short header (`.hh.day`, `onDay` in Head.tsx), leaderboard 233px higher at 375. `noteDate()` remembers the
+  date (localStorage `hickey:date`) so Loading matches. Other days and laptops unchanged.
+- A big button that's off is the same button faded. A withdrawn team (`status`) doesn't block its card (`groupDone`); exec sees
+  "Submitted with holes missing".
+- Submit locks a card only if the saved card is the one the scorer saw (`lib/submit.ts`, `submitCard` in api/*, `checkSubmit` in actions.ts).
+  The screen's scores are remembered at the tap (localStorage `hickey:submit`); once this phone's saves have settled, one transaction reads
+  the group and its score docs, compares, and writes only `submitted` + `submittedAt`. Differs: card reopens on Review with "Not submitted:
+  a score changed on another phone...". Already submitted elsewhere: same scores = done, different = "check with the exec". No signal:
+  goes through at the tap (shown submitted on this phone via `laySubmit`), checked when signal is back, also after a reload.
+  The transaction only reads score docs it knows exist (a member can't read a missing one unless the board is shown).
+- Checked: 170 tests (test/submit-check.test.ts, withdrawn.test.ts), Chrome at 320/375/390/430 + laptop on the demo. Known: at 320x568
+  WITH the demo bar the big card overlaps the team row; without it (the real site) it doesn't.
+- NOT checked: the transaction against live Firebase and its rules, a real offline reload, a real iPhone.
+- Still to do (Will): two real phones on one team. On phone A go to Review; on phone B change a score; before A's screen shows it
+  (or with A in airplane mode), submit on A. It should come back "Not submitted". Then a plain submit should lock the card.
