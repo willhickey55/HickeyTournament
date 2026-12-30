@@ -11,12 +11,12 @@ import { Back, CodeInput, Confirm, Foot, Header, Lock, SecHead, Seg } from './ui
 import { CardScoring, MatchScoring, Scoring } from './Scoring';
 import { LastChamps } from './History';
 import { useEffect } from 'preact/hooks';
-import { HomeHead, LoadingBody, noteCard } from './Head';
+import { HomeHead, LoadingBody, noteCard, noteDate } from './Head';
 
 const go = (v: typeof S.view) => { flushScores(); S.view = v; S.review = false; S.confirm = null; emit(); window.scrollTo(0, 0); };
 
 export function PlayerEvent() {
-  useEffect(() => { if (S.view === 'home' && S.evReady && S.ev) noteCard(); });
+  useEffect(() => { if (S.view === 'home' && S.evReady && S.ev) { noteCard(); noteDate(); } });
   if (S.view === 'pick') return <Pick />;
   if (S.view === 'confirm') return <ConfirmGroup />;
   if (S.view === 'score' && S.myGroup && iScore(S.myGroup) && (!E().hold || S.canOrg)) {

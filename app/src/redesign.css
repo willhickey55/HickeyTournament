@@ -116,7 +116,7 @@ html .h-year,html .h-score,html .h-pos,html .h-fs,html .h-titles b,html .h-block
 /* ---------- Plain words (Will, Dec 26) ----------
    Labels are normal words at 13px or bigger on every screen, exec too: no small all-caps, no typewriter type. */
 html :is(.lbl,.sub,.eyebrow,.field label,.sechead small,.mnum,.teamtag,.tag,.towin,.tname,.lblsub,.proj,.sendline,.syncline,.tog,.cut,.st,.count,.badge,.pickrow .num small,.lbrow.head span,.pars label,.cline .cpart small,.cline .cstat .sub,.popt small,.h-titles small,
-  .foot .org,.hdr-r .ghost,.sc-kick,.sc-vside small,.sc-plate small,.sc-tag,.clinch .eyebrow,table.sc th,table.sc tr.par td,table.sc9 th,table.sc9 tr.par td,table.sc9 td.tot small,table.sc9.tms td.nm){
+  .foot .org,.hdr-r .ghost,.sc-vside small,.sc-plate small,.sc-tag,.clinch .eyebrow,table.sc th,table.sc tr.par td,table.sc9 th,table.sc9 tr.par td,table.sc9 td.tot small,table.sc9.tms td.nm){
   font-family:var(--cond);font-size:13px;text-transform:none;letter-spacing:0}
 html :is(.lock b,.confirm h2,.gcard .top b,.medit .top b,.clinch b,.sc-btn,.sc-hwt b,.sc-note b,.mline b,.mline span,.prow .rel,.stepper .val.empty,.h-champ h3,.h-last b){text-transform:none;letter-spacing:0}
 html .tag{padding:1px 7px;border-width:1px;border-radius:4px}
@@ -217,3 +217,69 @@ html :where(input,select,textarea,button,code){font-family:inherit}
 html .mine-warn{margin:0;padding:10px 12px;border-radius:6px;background:#fff;color:#b42318;font:600 15px/1.35 var(--cond)}
 html .sc-clear{margin-top:-4px;color:var(--k-mut,#56617a)}
 html .seg2+.ferr,html small.ferr{display:block;margin-top:8px;font-size:14px}
+
+/* ---------- Scoring screen: the hole in the navy band ---------- */
+html .sc-hd>.sc-wrap{padding-top:8px;padding-bottom:12px}
+.sc-top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px}
+.sc-ttl{font-size:15px;font-weight:600;color:var(--sc-bandmuted);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-hole{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr) minmax(64px,auto);align-items:center;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid var(--sc-bandrule)}
+.sc-hl{text-align:center;min-width:0}
+.sc-hl h1{margin:0;font-family:var(--k-disp);font-weight:800;font-size:clamp(32px,calc(var(--H,812px)*.052),46px);line-height:1;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sc-hl p{margin:4px 0 0;font-size:16px;line-height:1.2;color:var(--sc-bandmuted)}
+.sc-hl p b{color:var(--sc-onband);font-weight:600}
+.sc-hd .sc-hnav{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:48px;background:none;border:0;padding:0;color:var(--sc-bandmuted);font-family:var(--k-disp);font-weight:700;font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
+.sc-hd .sc-hnav.r{justify-content:flex-end}
+.sc-hd button.sc-hnav:focus-visible{outline:2px solid var(--sc-onband);outline-offset:2px}
+.sc-hd button.sc-hnav:active{color:var(--sc-onband)}
+.sc-hd .sc-vs{margin-top:2px}
+.sc-hd .sc-top+.sc-h1{margin-top:4px}
+html .sc-main>.sc-wrap{padding-top:10px;gap:10px}
+html .sc-prow,html .sc-th+.sc-prow{padding:10px 0}
+/* one height for every state of the bottom button, so the bar never moves */
+html .sc-bar .sc-btn{min-height:60px}
+.sc-btn.sc-two{flex-direction:column;gap:2px}
+.sc-btn.sc-two small{font-size:14px;font-weight:600;line-height:1.2;opacity:.85}
+/* the hole just left: the score stays big for 5 seconds */
+.sc-holewon.sc-won{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:4px 16px 10px;border-radius:14px}
+.sc-won .sc-lnk{grid-column:1;grid-row:1;min-height:44px;justify-self:start}
+.sc-wonw{grid-column:1;grid-row:2;font-family:var(--k-disp);font-weight:800;font-size:22px;line-height:1.1}
+.sc-wonn{grid-column:2;grid-row:1 / span 2;font-family:var(--k-disp);font-weight:800;font-size:48px;line-height:1;font-variant-numeric:tabular-nums}
+/* drawn arrow on Next hole, as heavy as the letters */
+.sc-arr{display:inline-block;width:.95em;height:.68em;margin-left:.1em;vertical-align:-.02em;background:currentColor;-webkit-mask:var(--arr) center/contain no-repeat;mask:var(--arr) center/contain no-repeat;
+  --arr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M2 10h22M16 2.5l8 7.5-8 7.5' fill='none' stroke='%23000' stroke-width='3.6' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E")}
+
+/* ---------- Motion: the score rolls, rows open smoothly ---------- */
+.roll{position:absolute;inset:9px;overflow:hidden;--d:1}
+.roll.dn{--d:-1}
+.roll>span{position:absolute;inset:0;display:grid;place-items:center}
+.roll>.out{opacity:0;animation:rollout .2s cubic-bezier(.3,.8,.25,1)}
+.roll>.in{animation:rollin .2s cubic-bezier(.3,.8,.25,1)}
+@keyframes rollout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(calc(var(--d)*-100%))}}
+@keyframes rollin{from{opacity:0;transform:translateY(calc(var(--d)*100%))}to{opacity:1;transform:none}}
+.fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .24s cubic-bezier(.3,.8,.25,1)}
+.fold.on{grid-template-rows:1fr}
+.fold>div{min-width:0;min-height:0;overflow:hidden}
+.fold.rest>div{overflow:visible}
+/* .roll>.out and .roll>.in, not .roll>*: that one lost to the two rules above, so the roll still played */
+@media (prefers-reduced-motion:reduce){.roll>.out,.roll>.in{animation:none}.fold{transition:none}}
+
+/* ---------- On the day: a short header on phones, so the leaderboard starts higher ---------- */
+@media (max-width:1023px){
+  html .hh.day>.wrap{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center;text-align:left;padding-top:10px;padding-bottom:0}
+  .hh.day .hh-logo{width:auto;height:64px;margin:0;grid-row:1 / span 2}
+  .hh.day .hh-facts{grid-column:2;align-items:flex-start}
+  html .hh.day .sitenav.pills{grid-column:1 / -1}
+  html .hh.day .sitenav.pills .wrap{justify-content:flex-start;padding:10px 0 4px}
+  html .hh.day .hh-exec{position:static;grid-column:1 / -1;justify-self:end}
+}
+/* a button that's off is the same button, faded (was a dashed outline) */
+html .btn.primary.big:disabled{background:var(--navy);color:#fff;border:0;opacity:.4}
+html .mine-card .btn.primary.big:disabled{background:#fff;color:var(--navy)}
+/* the header's facts keep their centered column except on the day */
+.hh-facts{display:flex;flex-direction:column;align-items:inherit}
+/* History: Full results is a button with an arrow that turns */
+.h-more{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;padding:0;border:0;background:none;color:inherit;font:600 14px/1.3 var(--cond);text-align:left;text-decoration:none;cursor:pointer}
+.h-more::before{content:"";width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);transition:transform .24s cubic-bezier(.3,.8,.25,1)}
+.h-more[aria-expanded=true]::before{transform:rotate(135deg)}
+.h-more:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.h-more::before{transition:none}}

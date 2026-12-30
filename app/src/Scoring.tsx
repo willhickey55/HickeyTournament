@@ -14,8 +14,9 @@ import { PARTS, contestHasHole, contestLive, contestStatus, contestsOf, cardLabe
 import type { Group, MatchResult, Side, Unit } from './lib/types';
 import { countingAt, firstName, lastName, matchWords, parText, plural, pointsWords, shortNames, shortSide, sideHole, sideLetters, skinAt, stabPts, strokeTotals, type Words } from './lib/words';
 import { C, E, S, emit, groupById, iScore, teamById } from './state';
-import { Confirm, logoOf } from './ui';
+import { Confirm } from './ui';
 import { backTracker } from '../../shared/goback';
+import { RollNum } from './Roll';
 
 /* ---------- shared pieces ---------- */
 const goHome = () => { flushScores(); S.view = 'home'; S.review = false; S.confirm = null; emit(); window.scrollTo(0, 0); };
@@ -31,13 +32,14 @@ const mark = (v: number, par: number) => (!v ? 'empty' : v - par <= -2 ? 'eag' :
 const waitingOn = (names: string[]) => (names.length === 1 ? `Enter ${firstName(names[0])}’s score` : `Enter ${names.length} more scores`);
 const sideShort = (k: Side) => shortSide(sideName(E(), k));
 
-function ScHead({ kick, title, children }: { kick: string; title: string; children?: ComponentChildren }) {
-  const e = E(), src = logoOf(e);
+/** The navy band: the way back and what this is, the two sides when it's a match, then the hole (or the title on a
+    screen with no hole). */
+function ScHead({ title, hole, children }: { title: string; hole?: ComponentChildren; children?: ComponentChildren }) {
   return (
     <header class="sc-hd"><div class="sc-wrap">
-      <div class="sc-hrow"><button type="button" class="sc-hdlink" onClick={goHome}><span aria-hidden="true">←</span> Leaderboard</button><span class="sc-chip">You’re keeping score</span></div>
-      <div class="sc-catrow">{src ? <img src={src} alt="" /> : null}<div><p class="sc-kick">{kick}</p><h1 class="sc-h1">{title}</h1></div></div>
+      <div class="sc-top"><button type="button" class="sc-hdlink" onClick={goHome}><span aria-hidden="true">←</span> Leaderboard</button>{hole ? <span class="sc-ttl">{title}</span> : null}</div>
       {children}
+      {hole || <h1 class="sc-h1">{title}</h1>}
     </div></header>
   );
 }
@@ -47,11 +49,14 @@ function VsStrip({ g, big, sub, cls }: { g: Group; big: string; sub: string; cls
     <small>{k === 'A' ? <i class="sc-sw" aria-hidden="true" /> : null}{sideName(E(), k)}{k === 'B' ? <i class="sc-sw b" aria-hidden="true" /> : null}</small></div>;
   return <div class="sc-vs">{side('A')}<div class={'sc-plate ' + cls} role="status"><b>{big}</b>{sub ? <small>{sub}</small> : null}</div>{side('B')}</div>;
 }
+/** "Hole 12" with par under it; the holes before and after (in playing order) are the arrows. */
 function HoleBar({ h, seq, onNav, sub }: { h: number; seq: number[]; onNav: (d: number) => void; sub?: string }) {
   const i = seq.indexOf(h);
-  return <div class="sc-holebar"><button type="button" class="sc-nav" disabled={i <= 0} aria-label="Previous hole" onClick={() => onNav(-1)}>‹</button>
-    <div class="sc-hlabel"><span class="sc-hsub">Hole</span><b>{h}</b><span class="sc-hmeta">{sub || <b>Par {parOf(E(), h)}</b>}</span></div>
-    <button type="button" class="sc-nav" disabled={i >= seq.length - 1} aria-label="Next hole" onClick={() => onNav(1)}>›</button></div>;
+  return <div class="sc-hole">
+    {i > 0 ? <button type="button" class="sc-hnav" aria-label={`Previous hole, hole ${seq[i - 1]}`} onClick={() => onNav(-1)}><span aria-hidden="true">‹</span> {seq[i - 1]}</button> : <span class="sc-hnav" />}
+    <div class="sc-hl"><h1>Hole {h}</h1><p>{sub || <b>Par {parOf(E(), h)}</b>}</p></div>
+    {i < seq.length - 1 ? <button type="button" class="sc-hnav r" aria-label={`Next hole, hole ${seq[i + 1]}`} onClick={() => onNav(1)}>{seq[i + 1]} <span aria-hidden="true">›</span></button> : <span class="sc-hnav" />}
+  </div>;
 }
 const Bar = ({ children }: { children: ComponentChildren }) => <div class="sc-bar"><div class="sc-wrap">{children}</div></div>;
 
@@ -77,12 +82,19 @@ function UndoFloat({ gid, only }: { gid: string; only?: (key: string) => boolean
     <button type="button" disabled={lastScore.busy || submission.busy || !iScore(u.groupId)} onClick={undoLastScore}>{lastScore.busy ? 'Undoing…' : 'Undo'}</button></div>
     {lastScore.error ? <p class="sc-err" role="alert">{lastScore.error}</p> : null}</>;
 }
-/** Stroke entry: "← Back to hole N" for 5 seconds after Next hole (existing backTracker). Floats above the bar. */
-function GoBackFloat({ h }: { h: number }) {
+/** Stroke entry: the hole just left, for 5 seconds after Next hole, with the way back (existing backTracker). One team on
+    the card: its score stays big. Several: just the way back. Floats above the bar. */
+function GoBackFloat({ h, gid }: { h: number; gid: string }) {
   const f = back.shown(h);
   if (f == null) return null;
-  return <div key={'b' + f + '-' + h} class="sc-undo lt sc-float sc-timed" role="status"><span>On hole {h}</span>
-    <button type="button" onClick={() => { back.clear(); goHole(f); }}>← Back to hole {f}</button></div>;
+  const c = C(), us = unitsAt(c, gid, f), v = us.length === 1 ? +(unitHoles(c, us[0].id)['h' + f] as number) || 0 : 0;
+  const go = () => { back.clear(); goHole(f); };
+  if (!v) return <div key={'b' + f + '-' + h} class="sc-undo lt sc-float sc-timed" role="status"><span>On hole {h}</span>
+    <button type="button" onClick={go}>← Back to hole {f}</button></div>;
+  return <div key={'w' + f + '-' + h} class="sc-holewon sc-won sc-float sc-timed" role="status">
+    <button type="button" class="sc-lnk" onClick={go}>← Back to hole {f}</button>
+    <b class="sc-wonw">{scoreName(v - parOf(E(), f))}</b><b class="sc-wonn">{v}</b>
+  </div>;
 }
 function SubmitBlock({ title, body, label }: { title: string; body: string; label: string }) {
   return <div class="sc-done"><b class="sc-dt">{title}</b><p>{body}</p>
@@ -97,7 +109,7 @@ function Grid({ seq, cell, only, backLabel }: { seq: number[]; cell: (h: number)
 function Stepper({ name, v, par, onStep, onPar, under, underz }: { name: string; v: number; par: number; onStep: (d: number) => void; onPar: () => void; under?: string; underz?: boolean }) {
   return <div class="sc-stp"><div class="sc-stepper">
     <button type="button" aria-label={`One fewer stroke for ${name}`} onClick={() => onStep(-1)}>−</button>
-    <button type="button" class={'sc-val ' + mark(v, par)} aria-label={v ? `${name}: ${v} strokes` : `${name}: set to par`} onClick={() => { if (!v) onPar(); }}><span class="num-c">{v || 'Par'}</span></button>
+    <button type="button" class={'sc-val ' + mark(v, par)} aria-label={v ? `${name}: ${v} strokes` : `${name}: set to par`} onClick={() => { if (!v) onPar(); }}><RollNum key={String(S.hole)} n={v} par={par} /></button>
     <button type="button" class="sc-plus" aria-label={`One more stroke for ${name}`} onClick={() => onStep(1)}>+</button>
   </div>{under ? <span class={'sc-under' + (underz ? ' z' : '')}>{under}</span> : null}</div>;
 }
@@ -113,10 +125,10 @@ export function Scoring() {
   const e = E(), c = C(), g = groupById(S.myGroup)!, n = nH(e), stab = fmtOf(e) === 'stableford', skins = fmtOf(e) === 'skins';
   const seq = holeSeq(e, g.start);
   // with a split format, who enters a score changes with the nine (players on best ball, teams on a scramble)
-  if (S.hole == null || !seq.includes(S.hole)) S.hole = seq.find(h => unitsAt(c, g.id, h).some(u => !(+(unitHoles(c, u.id)['h' + h] as number)))) || seq[0];
+  if (S.hole == null || !seq.includes(S.hole)) S.hole = seq.find(h => unitsAt(c, g.id, h).some(u => !u.status && !(+(unitHoles(c, u.id)['h' + h] as number)))) || seq[0];
   const done = groupDone(c, g);
   if (S.review && done) return <Review g={g} />;
-  const h = S.hole, idx = seq.indexOf(h), par = parOf(e, h), us = unitsAt(c, g.id, h), ob = oneBallAt(e, h), fh = fmtAt(e, h);
+  const h = S.hole, idx = seq.indexOf(h), par = parOf(e, h), us = unitsAt(c, g.id, h).filter(u => !u.status), ob = oneBallAt(e, h), fh = fmtAt(e, h);
   const turn = splitOn(e) && idx > 0 && fmtAt(e, seq[idx - 1]) !== fh;
   const val = (id: string, x = h) => +(unitHoles(c, id)['h' + x] as number) || 0;
   const nav = (d: number) => { const i = idx + d; if (i >= 0 && i < n) goHole(seq[i]); };
@@ -128,12 +140,11 @@ export function Scoring() {
   const clearHole = () => us.forEach(u => { if (val(u.id)) setHole(u.id, h, null); });
   const title = splitOn(e) ? `${FORMATS[fmtOf(e)].short} → ${FORMATS[e.format2!].short}` : FORMATS[fmtOf(e)].label;
   const sk = skins ? skinsRows(c) : null;
-  const word = (id: string) => { const v = val(id); return v ? <>, <b>{scoreName(v - par)}</b></> : null; };
   const subOf = (u: Unit) => {
     const l = line(c, u);
     const s = l.thru ? `${stab ? l.pts + ' pts' : parText(l.rel)} thru ${l.thru}` : 'No scores yet';
-    if (skins) { const r = sk!.rows.find(x => x.u.id === u.id); return <><b>{plural(r?.skins || 0, 'skin', 'skins')}</b>, {s}{word(u.id)}</>; }
-    return <>{s}{word(u.id)}</>;
+    if (skins) { const r = sk!.rows.find(x => x.u.id === u.id); return <><b>{plural(r?.skins || 0, 'skin', 'skins')}</b>, {s}</>; }
+    return s;
   };
   const row = (u: Unit, tag?: string) => {
     const v = val(u.id); // a team's name is already its players, so nobody is listed again under it
@@ -165,15 +176,14 @@ export function Scoring() {
       : <div class="sc-live"><b>This hole is worth {plural(s.worth, 'skin', 'skins')}{s.carry ? ` (${s.carry} carried over)` : ''}</b><small>Decided once every player in the event has a score here.</small></div>;
   }
   const cell = (x: number) => {
-    const ux = unitsAt(c, g.id, x), ok = ux.length > 0 && ux.every(u => val(u.id, x) > 0);
+    const ux = unitsAt(c, g.id, x).filter(u => !u.status), ok = ux.length > 0 && ux.every(u => val(u.id, x) > 0);
     return <button type="button" class={'sc-hc' + (ok ? ' done' : '') + (x === h ? ' sel' : '')} aria-label={`Hole ${x}${ok ? ', scored' : ''}`} onClick={() => goHole(x)}><span class="n">{x}</span><span class="r">{ok ? '✓' : ''}</span></button>;
   };
   return (
     <>
-      <ScHead kick={`${e.name}, ${g.name}`} title={title} />
+      <ScHead title={title} hole={<HoleBar h={h} seq={seq} onNav={nav} />} />
       <main class="sc-main"><div class="sc-wrap">
         {turn ? <div class="sc-turn"><b>{h >= 10 ? 'Back 9' : 'Front 9'}: {FORMATS[fh].label}</b><span>{ob ? 'One score per team.' : FORMATS[fh].desc}</span></div> : null}
-        <HoleBar h={h} seq={seq} onNav={nav} />
         {!us.length ? <div class="sc-live warn"><b>Nobody to score on this hole</b><small>{ob
           ? `The ${FORMATS[fh].label.toLowerCase()} nine needs the teams in this group. Ask the exec to put each team in its group.`
           : 'Ask the exec to add players to this group.'}</small></div> : null}
@@ -184,12 +194,11 @@ export function Scoring() {
         <MiniBoard gid={g.id} />
       </div></main>
       <Bar>
-        <GoBackFloat h={h} />
+        <GoBackFloat h={h} gid={g.id} />
         <SaveLine />
         {done
-          ? <div class="sc-done"><b class="sc-dt">All {n} holes are in</b><p>Check the whole card before you submit.</p>
-              <button type="button" class="sc-btn" onClick={() => { flushScores(); S.review = true; S.confirm = null; emit(); toTop(); }}>Review scores</button></div>
-          : idx < n - 1 ? <button type="button" class="sc-btn" disabled={!allIn} onClick={() => { back.moved(h, seq[idx + 1]); nav(1); }}>{allIn ? <>Next hole{' '}<span aria-hidden="true">→</span></> : ob && us.length === 1 ? 'Enter the team’s score' : waitingOn(us.filter(u => !val(u.id)).map(u => u.name))}</button>
+          ? <button type="button" class="sc-btn sc-two" onClick={() => { flushScores(); S.review = true; S.confirm = null; emit(); toTop(); }}><span>Review scores</span><small>All {n} holes are in</small></button>
+          : idx < n - 1 ? <button type="button" class="sc-btn" disabled={!allIn} onClick={() => { back.moved(h, seq[idx + 1]); nav(1); }}>{allIn ? <>Next hole<i class="sc-arr" aria-hidden="true" /></> : ob && us.length === 1 ? 'Enter the team’s score' : waitingOn(us.filter(u => !val(u.id)).map(u => u.name))}</button>
           : <p class="sc-miss">Some holes are missing a score. Tap one above to fill it in.</p>}
       </Bar>
     </>
@@ -218,7 +227,7 @@ function MiniBoard({ gid }: { gid: string }) {
 /** Review scores (Will, Nov 21): the whole card big, holes down the side, one column per player (or team), Out / In /
     Total with ± par. Tap a score to go to that hole. Submit sits under the Total row, not pinned. */
 function Review({ g }: { g: Group }) {
-  const e = E(), c = C(), n = nH(e), stab = fmtOf(e) === 'stableford', us = unitsIn(c, g.id);
+  const e = E(), c = C(), n = nH(e), stab = fmtOf(e) === 'stableford', us = unitsIn(c, g.id).filter(u => !u.status);
   const isTeam = (u: Unit) => c.teams.some(t => t.id === u.id);
   const pn = shortNames(us.filter(u => !isTeam(u)).map(u => u.name)); let pi = 0;
   const label = us.map(u => (isTeam(u) ? u.name : pn[pi++]));
@@ -236,7 +245,7 @@ function Review({ g }: { g: Group }) {
   const sub = (lab: string, a: number, b: number) => <tr class="sc-rvsub"><th scope="row">{lab}</th><td class="rp">{parSum(a, b)}</td>{us.map((_, i) => <td>{sum(i, a, b) ?? '–'}</td>)}</tr>;
   return (
     <>
-      <ScHead kick={`${e.name}, ${g.name}`} title="Review scores" />
+      <ScHead title="Review scores" />
       <main class="sc-main"><div class="sc-wrap">
         <div class="sc-rvtop"><button type="button" class="sc-lnk" onClick={() => { S.review = false; S.confirm = null; emit(); toTop(); }}><span aria-hidden="true">←</span> Back to scoring</button><p>Tap any score to go to that hole and fix it.</p></div>
         <div class="sc-rvwrap"><table class="sc-rv">
@@ -284,9 +293,8 @@ export function MatchScoring() {
     <b>{k === 'H' ? 'Halved' : btnLabel(ct, k)}</b><small>{k === 'H' ? 'tied' : 'won hole'}</small></button>;
   return (
     <>
-      <ScHead kick={`${e.name}, ${g.name}`} title={cardLabel(e, g)}><VsStrip g={g} big={w.big} sub={st.final ? 'Final' : w.sub} cls={plateCls(st.lead, st.thru > 0)} /></ScHead>
+      <ScHead title={cardLabel(e, g)} hole={<HoleBar h={h} seq={st.seq} onNav={nav} />}><VsStrip g={g} big={w.big} sub={st.final ? 'Final' : w.sub} cls={plateCls(st.lead, st.thru > 0)} /></ScHead>
       <main class="sc-main"><div class="sc-wrap">
-        <HoleBar h={h} seq={st.seq} onNav={nav} />
         {!st.final ? <Dormie w={w} who={st.lead ? sideShort(st.lead) : ''} /> : null}
         {v && !dead ? <div class="sc-resline"><span>Hole {h}: {v === 'H' ? 'halved' : btnLabel(ct, v as Side) + ' won'}</span><button type="button" class="sc-lnk" onClick={() => pick(null)}>Clear hole {h}</button></div> : null}
         {dead && !st.final ? <p class="sc-miss">Not played: this match was decided before hole {h}.</p> : null}
@@ -368,11 +376,10 @@ export function CardScoring() {
   };
   return (
     <>
-      <ScHead kick={`${e.name}, ${g.name}`} title={cardLabel(e, g)}><VsStrip g={g} {...plate} /></ScHead>
+      <ScHead title={cardLabel(e, g)} hole={<HoleBar h={h} seq={seq} onNav={nav} />}><VsStrip g={g} {...plate} /></ScHead>
       <main class="sc-main"><div class="sc-wrap">
         {turn && here.length ? <div class="sc-turn"><b>{PARTS[here[0].ct.part] || 'Next'}: {here.length > 1 ? `${here.length} ${MTYPES[here[0].ct.type].toLowerCase()} matches` : MTYPES[here[0].ct.type]}</b>
           <span>{here.map(x => vsName(x.ct)).join(', ')}</span></div> : null}
-        <HoleBar h={h} seq={seq} onNav={nav} />
         {!strokeHole && here.length === 1 && !card.final ? <Dormie w={cw(here[0].i)} who={here[0].st.lead ? btnLabel(here[0].ct, here[0].st.lead) : ''} /> : null}
         {!strokeHole && live.length ? (() => {
           const set = here.filter(x => hs[resultKey(x.ct, h)]);
@@ -388,12 +395,12 @@ export function CardScoring() {
           return <li><span>{[PARTS[ct.part], solo(ct) ? vsName(ct) : MTYPES[ct.type]].filter(Boolean).join(', ')}</span><b>{w.big}{w.sub && !sts[i].final ? ', ' + w.sub : ''}</b></li>; })}</ul></> : null}
       </div></main>
       <Bar>
-        {strokeHole ? <GoBackFloat h={h} /> : <UndoFloat gid={g.id} only={k => !/^s\d+_/.test(k)} />}
+        {strokeHole ? <GoBackFloat h={h} gid={g.id} /> : <UndoFloat gid={g.id} only={k => !/^s\d+_/.test(k)} />}
         <SaveLine />
         {card.final
           ? <SubmitBlock title={finalTitle} body="Check the holes, then submit. The result locks once submitted." label="Submit result" />
           : strokeHole && live.length
-            ? idx < seq.length - 1 ? <button type="button" class="sc-btn" disabled={!holeDone(h)} onClick={() => { back.moved(h, seq[idx + 1]); nav(1); }}>{holeDone(h) ? <>Next hole{' '}<span aria-hidden="true">→</span></> : waitingOn(missing)}</button>
+            ? idx < seq.length - 1 ? <button type="button" class="sc-btn" disabled={!holeDone(h)} onClick={() => { back.moved(h, seq[idx + 1]); nav(1); }}>{holeDone(h) ? <>Next hole<i class="sc-arr" aria-hidden="true" /></> : waitingOn(missing)}</button>
               : <p class="sc-miss">Some holes are missing a score. Tap one above to fill it in.</p>
           : live.length === 1 ? (() => { const { ct } = live[0], v = (hs[resultKey(ct, h)] as string) || '';
               const ch = (k: MatchResult) => <button type="button" class={`sc-ch ${k}${v === k ? ' on' : ''}`} aria-pressed={v === k} onClick={() => pick(ct, k)}><b>{k === 'H' ? 'Halved' : btnLabel(ct, k)}</b><small>{k === 'H' ? 'tied' : 'won hole'}</small></button>;

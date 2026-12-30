@@ -13,7 +13,7 @@ import { OWNER_EMAIL, SITE } from './config';
 import { Look } from './Look';
 import { sharePairings, shareResults } from './share';
 import { FORMATS, MTYPES, fmtOf, isRyder, isTeam, nH, parOf, sideName, SW, TEAM_FORMATS, playerBall, splitOn, teamBall } from './lib/event';
-import { PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, fmtPts, hasCardScores, layoutOf, line, matchWith, mNames, mstatus, namesOf, resultKey, roundOf, strokeKey, unitsIn } from './lib/scoring';
+import { groupDone, PARTS, byOrder, byRound, cardLabel, contestStatus, contestsOf, fmtPts, hasCardScores, layoutOf, line, matchWith, mNames, mstatus, namesOf, resultKey, roundOf, strokeKey, unitsIn } from './lib/scoring';
 import { parText } from './lib/words';
 import { dayPhase, fmtAgo, fmtWhen, noMatchMsg, revealed } from './lib/time';
 import type { EventDoc, FormatKey, Group, MatchLayout, MatchResult, MatchType, Team } from './lib/types';
@@ -144,7 +144,7 @@ function CodeAndDelete({ g, what }: { g: Group; what: 'match' | 'group' }) {
     <Confirm id={'delg:' + g.id} label={what === 'match' ? 'Delete match' : 'Delete group'} again={what === 'match' ? 'Tap again to delete' : 'Tap again to delete group'} onYes={() => deleteGroup(g.id)} /></div>;
 }
 function Submitted({ g }: { g: Group }) {
-  return g.submitted ? <div class="srow" style="border:0;padding:0"><div><b>{isRyder(E()) ? '✓ Result submitted' : '✓ Scores submitted'}</b><small>{fmtAgo(g.submittedAt || 0)}</small></div><button class="btn" onClick={() => reopenGroup(g.id)}>Reopen</button></div> : null;
+  return g.submitted ? <div class="srow" style="border:0;padding:0"><div><b>{!groupDone(C(), g) ? 'Submitted with holes missing' : isRyder(E()) ? '✓ Result submitted' : '✓ Scores submitted'}</b><small>{fmtAgo(g.submittedAt || 0)}</small></div><button class="btn" onClick={() => reopenGroup(g.id)}>Reopen</button></div> : null;
 }
 function Scorers({ g }: { g: Group }) {
   const n = scorersOf(g).length;

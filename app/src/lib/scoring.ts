@@ -270,7 +270,7 @@ export function cupState(c: Ctx): CupState {
 export function groupDone(c: Ctx, g: Group | undefined): boolean {
   if (!g) return false;
   if (fmtOf(c.ev) === 'ryder') return mstatus(c, g).final;
-  const us = unitsIn(c, g.id);
+  const us = unitsIn(c, g.id).filter(u => !u.status); // a team that withdrew has no more holes to enter
   return us.length > 0 && us.every(u => line(c, u).done);
 }
 
