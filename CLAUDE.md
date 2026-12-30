@@ -134,7 +134,12 @@ Will: an old score beating a newer one "might actually happen" (two phones on on
   scorer's whole path with a real team (no groups/roster/scores exist yet), and nothing on real phones.
 - Rules gotcha found: `a || b` is true when `a` errors and `b` is true, and events/current has `holes: 18` (a number), so never
   test score rules against the event doc.
-- Still to do (Will): the live test. As exec make a team and group, keep score from two phones, put one in airplane mode, enter a
+- Live rule test, Dec 30 (Will asked Claude to run it): a temporary group `zztest` made in the Firebase console, then saves sent over
+  Firestore's REST API as two anonymous scorers. 15 of 15 as expected: second score saved; an older score for the same hole refused
+  (also when bundled with a newer one); a newer one saved; a clear saved; a save with no `at` saved; saves before joining / before
+  keeping score / after submit refused. Test docs and the two anonymous accounts deleted afterwards with Will's OK.
+  Not covered: a real phone going offline, and the "changed on another phone" message on the live site.
+- Still to do (Will), optional now: the same thing on two real phones. As exec make a team and group, keep score from two phones, put one in airplane mode, enter a
   score on it, enter a different score for the same hole on the other, then turn airplane mode off: the later one should stay.
   Also check a plain second score saves (if every save after the first is refused, the new rule is wrong: put back the Nov 26 version
   from the console's rules history).
