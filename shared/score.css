@@ -25,14 +25,8 @@ html:has(.sc-bar){scrollbar-gutter:stable}
 /* ---------- header band: compact (one-line title, small plate, kicker hidden on short phones) ---------- */
 .sc-hd{background:var(--sc-band);color:var(--sc-onband);border-bottom:4px solid var(--k-royal);flex:none}
 .sc-hd>.sc-wrap{padding-bottom:10px}
-.sc-hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
 .sc-hdlink{display:inline-flex;align-items:center;gap:6px;min-height:44px;background:none;border:0;padding:0;color:var(--sc-onband);font-size:15px;font-weight:600}
 .sc-hdlink:focus-visible{outline:2px solid var(--sc-onband);outline-offset:2px}
-.sc-chip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:4px;font-size:13px;font-weight:600;white-space:nowrap;background:rgba(255,255,255,.1);border:1px solid var(--sc-bandrule);color:var(--sc-onband)}
-.sc-catrow{display:flex;align-items:center;gap:10px}
-.sc-catrow img{display:block;height:38px;width:auto;max-width:60px;object-fit:contain;flex:none}
-.sc-catrow>div{min-width:0}
-.sc-kick{font-size:12px;font-weight:600;line-height:1.25;color:var(--sc-bandmuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sc-h1{font-family:var(--k-disp);font-weight:900;text-transform:uppercase;letter-spacing:.005em;line-height:1;font-size:clamp(22px,calc(var(--H,812px)*.032),30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sc-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--sc-bandrule)}
 .sc-vside{display:flex;flex-direction:column;min-width:0;font-weight:700;font-size:14px;line-height:1.2}
@@ -50,19 +44,11 @@ html:has(.sc-bar){scrollbar-gutter:stable}
 .sc-plate.pb{background:var(--sc-b);color:var(--sc-b-on);border-color:#fff}
 .sc-plate.pn{background:#fff;color:var(--k-navy);border-color:#fff}
 .sc-plate:is(.pa,.pb,.pn) small{color:inherit;opacity:.8}
-@media (max-height:720px){.sc-kick{display:none}.sc-vside small{margin-top:1px}}
+@media (max-height:720px){.sc-vside small{margin-top:1px}}
 
 /* ---------- main column ---------- */
 .sc-main{flex:1 0 auto;background:#fff}
 .sc-main>.sc-wrap{padding-top:12px;padding-bottom:24px;display:flex;flex-direction:column;gap:14px}
-.sc-holebar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 0 12px;border-bottom:1px solid var(--k-hair)}
-.sc-nav{border:2px solid var(--k-navy);border-radius:6px;background:#fff;color:var(--k-navy);font-size:30px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
-.sc-nav:disabled{border-color:var(--k-line);color:var(--k-line);cursor:default}
-.sc-hlabel{display:flex;flex-direction:column;align-items:center;gap:2px}
-.sc-hsub{font-size:13px;font-weight:600;color:var(--k-mut)}
-.sc-hlabel>b{font-family:var(--k-disp);font-weight:900;font-size:clamp(32px,calc(var(--H,812px)*.055),50px);line-height:.9;font-variant-numeric:tabular-nums}
-.sc-hmeta{font-size:15px;color:var(--k-mut);white-space:nowrap}
-.sc-hmeta b{font-weight:700;color:var(--k-navy)}
 .sc-live{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:#f4f4f4;border-radius:10px;font-size:15px;line-height:1.35}
 .sc-live b{font-weight:700}
 .sc-live small{font-size:14px;color:var(--k-mut)}
@@ -103,7 +89,7 @@ html:has(.sc-bar){scrollbar-gutter:stable}
 .sc-putog:disabled{cursor:default}
 .sc-stp{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}
 .sc-stepper{display:flex;align-items:center;gap:6px}
-.sc-stepper>button,.sc-nav{width:clamp(48px,min(calc(var(--H,812px)*.07),calc(var(--W,375px)*.15)),64px);height:clamp(48px,min(calc(var(--H,812px)*.07),calc(var(--W,375px)*.15)),64px)}
+.sc-stepper>button{width:clamp(48px,min(calc(var(--H,812px)*.07),calc(var(--W,375px)*.15)),64px);height:clamp(48px,min(calc(var(--H,812px)*.07),calc(var(--W,375px)*.15)),64px)}
 .sc-stepper>button{border:2px solid var(--k-navy);border-radius:6px;background:#fff;color:var(--k-navy);font-size:30px;font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
 .sc-stepper>button.sc-plus{background:var(--k-navy);color:#fff}
 .sc-stepper>button:active{transform:scale(.94)}

@@ -1,3 +1,4 @@
+import type { Seen, SubmitResult } from '../lib/submit';
 export type Unsub = () => void;
 export type Where = [string, '==', unknown] | null;
 export interface Doc { id: string; [k: string]: any }
@@ -7,6 +8,9 @@ export interface User { uid: string; email: string | null; isAnonymous: boolean 
 export interface Api {
   mode: 'web' | 'demo';
   undoScore(path: string, key: string, expected: number | string | null, previous: number | string | null, by: string, at: number): Promise<void>;
+  /** Submit a card: read the group and these score docs from the server and, only if the scores are the ones this phone
+      saw, set the group to submitted, all in one transaction. Needs signal (it fails without, and nothing is queued). */
+  submitCard(groupPath: string, scoreCol: string, ids: string[], seen: Seen, at: number): Promise<SubmitResult>;
   /** Resolves once every save made on this phone (also before a reload) has reached the server. */
   waitPending?(): Promise<void>;
   watchDoc(path: string, cb: (d: Doc | null) => void, err?: (e: any) => void): Unsub;

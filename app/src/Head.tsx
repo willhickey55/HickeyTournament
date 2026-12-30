@@ -1,6 +1,7 @@
 /* The redesign's header for the public pages (Will, Nov 26): white page, the Hickey logo big at the top, the day and
    the course under it, then the two pages as pill buttons. Exec screens have their own slim header (Org.tsx). */
 import { courseText, ninesOf } from './lib/courses';
+import { dayPhase } from './lib/time';
 import type { EventDoc } from './lib/types';
 import { E, S } from './state';
 import { HICKEY_LOGO, SecHead, SiteNav, ViewSwitch, logoOf } from './ui';
@@ -21,16 +22,23 @@ export function courseLine(e: Pick<EventDoc, 'course'>) {
   return courseText(e.course);
 }
 
+/** On the day of the tournament phones get a short header, so the leaderboard starts higher (redesign.css, .hh.day). */
+const onDay = () => !!E().date && dayPhase(E()) === 'today';
+/* The date is remembered, so the loading page has the same header as the page it turns into. */
+const DAY_KEY = 'hickey:date';
+export const noteDate = () => { try { localStorage.setItem(DAY_KEY, E().date || ''); } catch (_) { /* private mode */ } };
+const dayLoading = () => { try { const date = localStorage.getItem(DAY_KEY); return !!date && dayPhase({ date }) === 'today'; } catch (_) { return false; } };
+
 export function HomeHead() {
   const e = E(), logo = pageLogo(logoOf(e));
   return (
-    <header class="hh"><div class="wrap">
+    <header class={'hh' + (onDay() ? ' day' : '')}><div class="wrap">
       {S.canOrg ? <div class="hh-exec"><ViewSwitch /></div> : null}
       {logo ? <img class="hh-logo" src={logo} alt="" /> : null}
-      <h1 class={'hh-name' + (logo ? ' sr' : '')}>{e.name}</h1>
+      <div class="hh-facts"><h1 class={'hh-name' + (logo ? ' sr' : '')}>{e.name}</h1>
       {e.date ? <p class="hh-date">{longDate(e.date)}</p> : null}
       {courseLine(e) ? <p class="hh-course">{courseLine(e)}</p> : null}
-      {e.tagline ? <p class="hh-course">{e.tagline}</p> : null}
+      {e.tagline ? <p class="hh-course">{e.tagline}</p> : null}</div>
       <SiteNav pills />
     </div></header>
   );
@@ -70,8 +78,8 @@ export const LoadingBody = () => {
 export function Loading() {
   return (
     <div class="pl-grid" role="status" aria-label="Loading">
-      <div class="pl-head"><header class="hh"><div class="wrap">
-        <img class="hh-logo" src={clearLogo} alt="" /><span class="sk sk-date" /><span class="sk sk-course" /><SiteNav pills />
+      <div class="pl-head"><header class={'hh' + (dayLoading() ? ' day' : '')}><div class="wrap">
+        <img class="hh-logo" src={clearLogo} alt="" /><div class="hh-facts"><span class="sk sk-date" /><span class="sk sk-course" /></div><SiteNav pills />
       </div></header></div>
       <main class="pl-main"><div class="wrap event-results"><LoadingBody /></div></main>
     </div>

@@ -13,22 +13,23 @@ beforeEach(()=>{
   S.groups=[{id:'g',name:'Match 1',scorers:['me'],aIds:['a'],bIds:['b'],mtype:'singles'}];
   S.players=[{id:'a',name:'A'},{id:'b',name:'B'}];
   S.scores={g:{groupId:'g',holes:Object.fromEntries(Array.from({length:10},(_,i)=>['h'+(i+1),'A']))}};
-  S.api={mode:'demo',set:vi.fn().mockResolvedValue(undefined),update:vi.fn().mockResolvedValue(undefined),undoScore:vi.fn().mockResolvedValue(undefined)} as any;
+  S.api={mode:'demo',set:vi.fn().mockResolvedValue(undefined),update:vi.fn().mockResolvedValue(undefined),submitCard:vi.fn().mockResolvedValue('ok'),undoScore:vi.fn().mockResolvedValue(undefined)} as any;
 });
 describe('score submission and Undo',()=>{
   it('submits right away while a score is still waiting for signal (Will, Oct 28)',async()=>{
     const score=deferred();sends.track(1,score.promise,['g:h10']);S.online=false;
-    submitScores();expect(S.api!.update).toHaveBeenCalledTimes(1);expect(S.view).toBe('home');expect(S.groups[0].submitted).toBe(true);expect(S.toast).toContain('when you have signal');
-    score.resolve();await tick();
+    submitScores();expect(S.view).toBe('home');expect(S.groups[0].submitted).toBe(true);expect(S.toast).toContain('when you have signal');
+    expect(S.api!.submitCard).not.toHaveBeenCalled(); // the check waits for this phone's own scores (test/submit-check.test.ts)
+    score.resolve();await tick();await tick();expect(S.api!.submitCard).toHaveBeenCalledTimes(1);await tick();
   });
   it('does not submit over a failed score write',async()=>{
     sends.track(1,Promise.reject(new Error('denied')),['g:h10']);await tick();submitScores();
-    expect(S.api!.update).not.toHaveBeenCalled();expect(submission.error).not.toBe('');expect(S.view).toBe('score');
+    expect(S.api!.submitCard).not.toHaveBeenCalled();expect(submission.error).not.toBe('');expect(S.view).toBe('score');
   });
   it('reopens the card with a message when the submit is turned away, and can submit again later',async()=>{
-    S.api!.update=vi.fn().mockRejectedValue(new Error('denied'));submitScores();await tick();await tick();
+    S.api!.submitCard=vi.fn().mockRejectedValue(Object.assign(new Error('denied'),{code:'permission-denied'}));submitScores();await tick();await tick();await tick();
     expect(S.groups[0].submitted).toBe(false);expect(submission.error).not.toBe('');expect(sends.failed).toBe(0);
-    S.api!.update=vi.fn().mockResolvedValue(undefined);S.view='score';submitScores();expect(S.api!.update).toHaveBeenCalledTimes(1);
+    S.api!.submitCard=vi.fn().mockResolvedValue('ok');S.view='score';submitScores();await tick();await tick();expect(S.api!.submitCard).toHaveBeenCalledTimes(1);await tick();
   });
   it('Undo restores the prior value and returns to its hole',async()=>{
     S.scores={g:{groupId:'g',holes:{h1:'H'}}};setMatchHole(S.groups[0],1,'A');flushScores();await sends.settled();S.hole=2;

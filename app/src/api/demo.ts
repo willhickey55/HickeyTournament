@@ -2,6 +2,7 @@
 import { DEFAULT_EVENT, PARS18 } from '../lib/event';
 import { localDay } from '../lib/time';
 import type { EventDoc } from '../lib/types';
+import { sameCard, type Seen, type SubmitResult } from '../lib/submit';
 import type { Api, Doc, User } from './types';
 
 /** Preview only: with the browser offline, a save waits for signal like a real one does. */
@@ -25,6 +26,16 @@ export function demoApi(): Api & { setUser(u: User): void; load(kind: DemoKind):
       const data = db[path];
       if (!data || data.by !== by || data.updatedAt !== at || (data.holes?.[key] ?? null) !== expected) throw new Error('This score changed on another phone. Review the card instead.');
       db[path] = merge(data, { holes: { [key]: previous }, updatedAt: Date.now(), by }); emit();
+    },
+    // like the real one: needs signal, checks the saved card against the one on the screen, then locks it
+    submitCard: async (gp: string, col: string, ids: string[], seen: Seen, at: number): Promise<SubmitResult> => {
+      await signal();
+      const g = db[gp]; if (!g) throw Object.assign(new Error('This card is gone.'), { code: 'not-found' });
+      const same = sameCard(seen, Object.fromEntries(ids.map(id => [id, db[col + '/' + id]?.holes || {}])));
+      if (g.submitted === true) return same ? 'same' : 'other';
+      if (!same) return 'changed';
+      api.writes.push({ path: gp, data: { submitted: true, submittedAt: at } }); db[gp] = { ...g, submitted: true, submittedAt: at }; emit();
+      return 'ok';
     },
     /** Every save, for the browser tests (they count saves and play another phone through window.__demo). */
     writes: [] as { path: string; data: object }[],

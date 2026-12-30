@@ -19,7 +19,7 @@ beforeEach(() => {
   S.teams = [1, 2, 3].map(k => ({ id: 't' + k, name: 'Team ' + k, groupId: 'g' + k, order: k }));
   S.players = [['Alex', 't1'], ['Jake', 't1'], ['Sam', 't2'], ['Ben', 't2'], ['Chris', 't3']].map(([name, teamId], i) => ({ id: 'p' + i, name, teamId, groupId: 'g' + teamId[1], order: i }));
   S.scores = { t1: { groupId: 'g1', holes: card(even) }, t2: { groupId: 'g2', holes: card(even) }, t3: { groupId: 'g3', holes: card(even) } };
-  S.api = { mode: 'demo', set: vi.fn().mockResolvedValue(undefined), update: vi.fn().mockResolvedValue(undefined) } as any;
+  S.api = { mode: 'demo', set: vi.fn().mockResolvedValue(undefined), update: vi.fn().mockResolvedValue(undefined), submitCard: vi.fn().mockResolvedValue('ok') } as any;
 });
 
 describe('a failed save belongs to its own card', () => {
@@ -29,12 +29,13 @@ describe('a failed save belongs to its own card', () => {
     expect(failedFor('g1')).toEqual(['11', '12']);
     expect(failedFor('g2')).toEqual([]);
     submitScores(); // this phone is now on team 2's card, which is complete
-    expect(S.api!.update).toHaveBeenCalledTimes(1); expect(S.groups[1].submitted).toBe(true); expect(submission.error).toBe('');
+    for (let i = 0; i < 5; i++) await tick(); // the check (Dec 30) runs once this phone's saves have settled
+    expect(S.api!.submitCard).toHaveBeenCalledTimes(1); expect(S.groups[1].submitted).toBe(true); expect(submission.error).toBe('');
   });
   it('still blocks Submit on the card whose own score failed', async () => {
     sends.track(1, Promise.reject(new Error('denied')), ['t2:h7']); await tick();
     submitScores();
-    expect(S.api!.update).not.toHaveBeenCalled(); expect(submission.error).not.toBe(''); expect(failedFor('g2')).toEqual(['7']);
+    expect(S.api!.submitCard).not.toHaveBeenCalled(); expect(submission.error).not.toBe(''); expect(failedFor('g2')).toEqual(['7']);
   });
 });
 

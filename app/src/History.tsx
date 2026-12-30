@@ -1,5 +1,6 @@
 /* /history: every past champion, records, and (for the exec) the editor for each year. Data: lib/history.ts. */
 import { useEffect, useState } from 'preact/hooks';
+import { Fold } from './Roll';
 import { deleteHistory, goPage, loadHistPhoto, saveHistory, setHistPhoto } from './actions';
 import { champsOf, champsUp, entryToForm, formToEntry, marginText, records, scoreText, teamLabel, type HistForm, type HistoryEntry } from './lib/history';
 import { fmtDate } from './lib/time';
@@ -40,6 +41,7 @@ function Photo({ e }: { e: HistoryEntry }) {
 }
 
 function Champion({ e, hero }: { e: HistoryEntry; hero?: boolean }) {
+  const [open, setOpen] = useState(false);
   const c = e.champ, where = [e.date ? fmtDate(e.date) : '', courseText(e.course)].filter(Boolean).join(', '), sc = scoreText(c);
   const co = e.co || [], tie = co.length > 0; // a tie for first: every tied team is a champion (Will, Dec 29)
   const names = ''; // the heading is already the players (no team names)
@@ -52,9 +54,9 @@ function Champion({ e, hero }: { e: HistoryEntry; hero?: boolean }) {
         {names ? <p class="h-players">{names}</p> : null}
         {where ? <p class="h-where">{where}</p> : null}
         {e.note ? <p class="h-note">{e.note}</p> : null}
-        {e.field?.length ? <details class="h-field"><summary>Full results ({e.field.length + 1 + co.length} teams)</summary>
-          <ol>{[...champsOf(e).map(t => ({ ...t, pos: 1 })), ...e.field].map((t, i) => <li><span class="h-pos">{(tie && t.pos === 1 ? 'T' : '') + (t.pos || i + 1)}</span><span class="h-fn"><b>{teamLabel(t)}</b></span><span class="h-fs">{scoreText(t)}</span></li>)}</ol>
-        </details> : null}
+        {e.field?.length ? <div class="h-field"><button type="button" class="h-more" aria-expanded={open} onClick={() => setOpen(!open)}>Full results ({e.field.length + 1 + co.length} teams)</button>
+          <Fold open={open}><ol>{[...champsOf(e).map(t => ({ ...t, pos: 1 })), ...e.field].map((t, i) => <li><span class="h-pos">{(tie && t.pos === 1 ? 'T' : '') + (t.pos || i + 1)}</span><span class="h-fn"><b>{teamLabel(t)}</b></span><span class="h-fs">{scoreText(t)}</span></li>)}</ol></Fold>
+        </div> : null}
         {editing() ? <div class="h-edit"><button class="btn" onClick={() => { S.histEdit = e.id; emit(); window.scrollTo(0, 0); }}>Edit {e.year}</button></div> : null}
       </div>
     </article>
