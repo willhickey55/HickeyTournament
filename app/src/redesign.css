@@ -212,3 +212,8 @@ html .seg2.thirds button:nth-child(n+4){border-top:2px solid var(--ink)}
 
 /* Two fonts only (Will, Dec 26): boxes and file pickers use the page's font, not the browser's */
 html :where(input,select,textarea,button,code){font-family:inherit}
+
+/* Dec 29 fixes: a refused save said on the home card; "Clear hole" under the score; the number on its own figures */
+html .mine-warn{margin:0;padding:10px 12px;border-radius:6px;background:#fff;color:#b42318;font:600 15px/1.35 var(--cond)}
+html .sc-clear{margin-top:-4px;color:var(--k-mut,#56617a)}
+html .seg2+.ferr,html small.ferr{display:block;margin-top:8px;font-size:14px}

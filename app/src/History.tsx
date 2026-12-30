@@ -1,7 +1,7 @@
 /* /history: every past champion, records, and (for the exec) the editor for each year. Data: lib/history.ts. */
 import { useEffect, useState } from 'preact/hooks';
 import { deleteHistory, goPage, loadHistPhoto, saveHistory, setHistPhoto } from './actions';
-import { champsUp, entryToForm, formToEntry, marginText, records, scoreText, teamLabel, type HistForm, type HistoryEntry } from './lib/history';
+import { champsOf, champsUp, entryToForm, formToEntry, marginText, records, scoreText, teamLabel, type HistForm, type HistoryEntry } from './lib/history';
 import { fmtDate } from './lib/time';
 import { HistoryHead } from './Head';
 import { ALL_ROUTES, courseText } from './lib/courses';
@@ -36,23 +36,24 @@ function Photo({ e }: { e: HistoryEntry }) {
   useEffect(() => { if (e.photo) loadHistPhoto(e.id); }, [e.id, e.photo]);
   const src = e.photo ? S.histPhotos[e.id] : '';
   if (!e.photo) return null;
-  return <div class="h-photo">{src ? <img src={src} alt={`${teamLabel(e.champ)}, ${e.year} champions`} loading="lazy" /> : <span class="sk" />}</div>;
+  return <div class="h-photo">{src ? <img src={src} alt={`${champsOf(e).map(teamLabel).join(' and ')}, ${e.year} champions`} loading="lazy" /> : <span class="sk" />}</div>;
 }
 
 function Champion({ e, hero }: { e: HistoryEntry; hero?: boolean }) {
   const c = e.champ, where = [e.date ? fmtDate(e.date) : '', courseText(e.course)].filter(Boolean).join(', '), sc = scoreText(c);
+  const co = e.co || [], tie = co.length > 0; // a tie for first: every tied team is a champion (Will, Dec 29)
   const names = ''; // the heading is already the players (no team names)
   return (
     <article class={'h-card' + (hero ? ' hero' : '')}>
       <Photo e={e} />
       <div class="h-body">
-        <div class="h-top"><span class="h-year">{e.year}</span>{hero ? <span class="h-tag">{e.year >= new Date().getFullYear() - 1 ? 'Defending champions' : 'Most recent'}</span> : null}</div>
-        <div class="h-champ"><h3>{teamLabel(c)}</h3>{sc ? <span class="h-score">{sc}</span> : null}</div>
+        <div class="h-top"><span class="h-year">{e.year}</span>{hero || tie ? <span class="h-tag">{tie ? 'Co-champions' : e.year >= new Date().getFullYear() - 1 ? 'Defending champions' : 'Most recent'}</span> : null}</div>
+        <div class="h-champ"><div class="h-names">{champsOf(e).map(t => <h3>{teamLabel(t)}</h3>)}</div>{sc ? <span class="h-score">{sc}</span> : null}</div>
         {names ? <p class="h-players">{names}</p> : null}
         {where ? <p class="h-where">{where}</p> : null}
         {e.note ? <p class="h-note">{e.note}</p> : null}
-        {e.field?.length ? <details class="h-field"><summary>Full results ({e.field.length + 1} teams)</summary>
-          <ol>{[{ ...c, pos: 1 }, ...e.field].map((t, i) => <li><span class="h-pos">{t.pos || i + 1}</span><span class="h-fn"><b>{teamLabel(t)}</b></span><span class="h-fs">{scoreText(t)}</span></li>)}</ol>
+        {e.field?.length ? <details class="h-field"><summary>Full results ({e.field.length + 1 + co.length} teams)</summary>
+          <ol>{[...champsOf(e).map(t => ({ ...t, pos: 1 })), ...e.field].map((t, i) => <li><span class="h-pos">{(tie && t.pos === 1 ? 'T' : '') + (t.pos || i + 1)}</span><span class="h-fn"><b>{teamLabel(t)}</b></span><span class="h-fs">{scoreText(t)}</span></li>)}</ol>
         </details> : null}
         {editing() ? <div class="h-edit"><button class="btn" onClick={() => { S.histEdit = e.id; emit(); window.scrollTo(0, 0); }}>Edit {e.year}</button></div> : null}
       </div>
@@ -76,7 +77,7 @@ function Records({ list }: { list: HistoryEntry[] }) {
 /** Small "Champions" link for the live page: this year's winners, until the next year starts (champsUp). */
 export function LastChamps() {
   const e = S.history[0]; if (!champsUp(e)) return null;
-  return <button class="h-last" onClick={() => goPage('history')}><span class="lbl">{e.year} champions</span><b>{teamLabel(e.champ)}</b>
+  return <button class="h-last" onClick={() => goPage('history')}><span class="lbl">{e.year} {(e.co || []).length ? 'co-champions' : 'champions'}</span>{champsOf(e).map(t => <b>{teamLabel(t)}</b>)}
     <span class="h-more">See every past champion</span></button>;
 }
 
@@ -98,6 +99,8 @@ function HistEditor({ id }: { id: string }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k: keyof HistForm) => (ev: Event) => setF({ ...f, [k]: (ev.target as HTMLInputElement).value });
+  const setTied = (i: number, on: boolean) => setF({ ...f, field: f.field.map((r, j) => (j === i ? { ...r, tied: on } : r)) });
+  const place = (i: number) => { const n = 2 + f.field.slice(0, i).filter(r => !r.tied).length + f.field.filter(r => r.tied).length; return n + (['', 'st', 'nd', 'rd'][n] || 'th') + ' place'; };
   const setRow = (i: number, k: 'name' | 'players' | 'score' | 'toPar', v: string) => setF({ ...f, field: f.field.map((r, j) => (j === i ? { ...r, [k]: v } : r)) });
   const close = () => { S.histEdit = null; emit(); window.scrollTo(0, 0); };
   const save = async () => {
@@ -133,10 +136,11 @@ function HistEditor({ id }: { id: string }) {
 
         <SecHead title="Rest of the field" small="optional" />
         {f.field.map((r, i) => <div class="h-frow">
-          <div class="inline"><p class="h-place">{i + 2}{['nd', 'rd'][i] || 'th'} place</p>
+          <div class="inline"><p class="h-place">{r.tied ? 'Co-champions' : place(i)}</p>
             <div class="field"><label for={'hf-s' + i}>Score</label><input type="number" id={'hf-s' + i} value={r.score} onInput={ev => setRow(i, 'score', (ev.target as HTMLInputElement).value)} /></div>
             <div class="field"><label for={'hf-t' + i}>To par</label><input type="text" id={'hf-t' + i} value={r.toPar} onInput={ev => setRow(i, 'toPar', (ev.target as HTMLInputElement).value)} /></div></div>
           <div class="field"><label for={'hf-p' + i}>Players</label><input type="text" id={'hf-p' + i} value={r.players} onInput={ev => setRow(i, 'players', (ev.target as HTMLInputElement).value)} /></div>
+          <label class="h-tied"><input type="checkbox" checked={!!r.tied} onChange={ev => setTied(i, (ev.target as HTMLInputElement).checked)} /> Tied for first (co-champions)</label>
           <button class="link" onClick={() => setF({ ...f, field: f.field.filter((_, j) => j !== i) })}>Remove this team</button></div>)}
         <button class="btn" onClick={() => setF({ ...f, field: [...f.field, { name: '', players: '', score: '', toPar: '' }] })}>+ Add a team</button>
         <p class="note">These fill in the closest finish and biggest win.</p>

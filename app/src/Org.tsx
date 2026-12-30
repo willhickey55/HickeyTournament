@@ -7,6 +7,8 @@ import {
   setMatchPlayer, setPar, saveYearToHistory, goPage, setPlayer, setPlayerView, setStatus, startNewEvent, teamsFromGroups, updateGroup, useSavedCourse,
 } from './actions';
 import { Boards, MatchList, Scorecard } from './Boards';
+import { boardEntry, eventYear, historyState, stillPlaying } from './actions';
+import { champsOf, teamLabel } from './lib/history';
 import { OWNER_EMAIL, SITE } from './config';
 import { Look } from './Look';
 import { sharePairings, shareResults } from './share';
@@ -352,8 +354,38 @@ function EditUnit() {
   );
 }
 
+/** Is any score in? Then a change to the format, the holes or the nines re-counts every card at once, so those taps ask
+    to be tapped again (Dec 29: one stray tap on Format emptied the leaderboard with no warning). Nothing is erased
+    either way: scores stay on their hole numbers. */
+const scoresIn = () => Object.values(S.scores).some(s => Object.values((s && s.holes) || {}).some(v => v !== null && v !== undefined && String(v) !== ''));
+/** Run `go` now, or with scores in, on the second tap of the same choice. The page-wide click that cancels a waiting
+    confirm runs right after this tap, so the confirm is set just after it. */
+function twice(id: string, go: () => void) {
+  if (!scoresIn() || S.confirm === id) { S.confirm = null; go(); return; }
+  setTimeout(() => { S.confirm = id; emit(); }, 0);
+}
+const asking = (kind: string) => (S.confirm && S.confirm.startsWith(kind + ':') ? S.confirm.slice(kind.length + 1) : '');
+
+/** Settings → History: save the year, with what will be saved said first. */
+function HistorySave() {
+  const year = eventYear(), entry = boardEntry(), out = stillPlaying(), state = historyState(), co = entry?.co?.length ? champsOf(entry).map(teamLabel) : [];
+  const save = () => { saveYearToHistory().then(() => toast(year + ' saved to History')).catch(err => toast(err?.message || 'Couldn’t save. Try again.')); };
+  return <>
+    <p class="note">Adds the winners and every team’s finish. Saving again updates the same year.</p>
+    {out.length ? <p class="ferr" role="alert">Not finished yet: {out.map(t => `${t.name} (${t.thru ? 'thru ' + t.thru : 'not started'})`).join('; ')}. Saving now records the leaderboard as it stands.</p> : null}
+    {co.length ? <p class="note">Tied for first: {co.join(' and ')} will be saved as co-champions.</p> : null}
+    {state === 'changed' ? <p class="ferr" role="alert">The leaderboard has changed since {year} was saved. Save again to update History.</p>
+      : state === 'same' ? <p class="note">{year} is saved and matches the leaderboard.</p> : null}
+    <div class="inline">{out.length
+      ? <Confirm id="histsave" cls="btn primary" label="Save this year to History" again="Tap again to save anyway" onYes={save} />
+      : <button class="btn primary" onClick={save}>Save this year to History</button>}
+      <button class="btn" onClick={() => goPage('history')}>Open History</button></div>
+  </>;
+}
+
 function Settings() {
   const e = E(), f = fmtOf(e), ryder = f === 'ryder';
+  const askF = asking('fmt'), askH = asking('holes');
   const sw = (k: keyof EventDoc, label: string, help?: string) => <Switch on={!!e[k]} label={label} help={help} onClick={() => saveEvent({ [k]: !e[k] } as Partial<EventDoc>)} />;
   const dt = e.revealAt ? new Date(e.revealAt - new Date(e.revealAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
   const txt = (k: keyof EventDoc) => (ev: Event) => editEvent({ [k]: (ev.target as HTMLInputElement).value } as Partial<EventDoc>);
@@ -362,8 +394,8 @@ function Settings() {
   return (
     <div class="form" style="padding-top:12px">
       <SecHead title="Format" />
-      <Seg cls="thirds" value={f} opts={Object.entries(FORMATS).map(([k, v]) => [k as FormatKey, v.short])} onPick={v => saveEvent({ format: v })} />
-      <p class="note">{FORMATS[f].desc}</p>
+      <Seg cls="thirds" value={f} opts={Object.entries(FORMATS).map(([k, v]) => [k as FormatKey, v.short])} onPick={v => { if (v !== f) twice('fmt:' + v, () => saveEvent({ format: v })); }} />
+      {askF ? <p class="ferr" role="alert">Scores are already in. Changing the format re-counts every card. Tap {FORMATS[askF as FormatKey]?.short} again to change it.</p> : <p class="note">{FORMATS[f].desc}</p>}
       {f === 'team' ? <><div class="inline">
         <div class="field"><label for="s-countN">Scores that count</label><input type="number" id="s-countN" min={1} max={10} value={+e.countN || 2} onInput={ev => editEvent({ countN: Math.max(1, +(ev.target as HTMLInputElement).value || 1) })} /></div>
         <div class="field"><label>Counted</label><Seg value={e.countMode} opts={[['hole', 'Best per hole'], ['round', 'Best rounds']]} onPick={v => saveEvent({ countMode: v })} /></div></div>
@@ -391,10 +423,12 @@ function Settings() {
       <CrosswindsPick />
       <div class="inline"><div class="field"><label for="s-date">Date</label><input type="date" id="s-date" value={e.date} onInput={txt('date')} /></div>
         <div class="field"><label for="s-course">Course</label><input type="text" id="s-course" value={courseText(e.course)} onInput={txt('course')} /></div></div>
-      <div class="field"><label>Holes</label><Seg value={nH(e)} opts={[[9, '9 holes'], [18, '18 holes']]} onPick={v => { const cw = ninesOf(e.course); saveEvent({ holes: +v, ...(cw.length ? crosswinds(cw[0], +v === 18 ? cw[1] : '', e.pars || []) : {}) }); }} /></div>
+      <div class="field"><label>Holes</label><Seg value={nH(e)} opts={[[9, '9 holes'], [18, '18 holes']]} onPick={v => { if (+v !== nH(e)) twice('holes:' + v, () => { const cw = ninesOf(e.course); saveEvent({ holes: +v, ...(cw.length ? crosswinds(cw[0], +v === 18 ? cw[1] : '', e.pars || []) : {}) }); }); }} />
+        {askH ? <small class="ferr" role="alert">Scores are already in. Tap {askH} holes again to change it: every card is re-counted over {askH} holes.</small> : null}</div>
       <div class="srow"><div><b>Saved course</b><small>{S.savedCourse ? `${courseText(S.savedCourse.course) || 'Unnamed course'}, par ${(S.savedCourse.pars || []).slice(0, 18).reduce((a, b) => a + (+b || 0), 0)}` : 'Standard par 72 (built in)'}</small></div>
         <span class="hdr-r"><button class="btn" onClick={useSavedCourse}>Use saved</button><button class="btn" onClick={saveCourse}>Save current</button></span></div>
       <div class="field"><label>Par for each hole ({Array.from({ length: nH(e) }, (_, i) => parOf(e, i + 1)).reduce((a, b) => a + b, 0)} total)</label>
+        {scoresIn() ? <small class="note">Scores are already in: changing a par changes every team’s score to par right away.</small> : null}
         <div class="pars">{Array.from({ length: nH(e) }, (_, i) => <label for={'par-' + (i + 1)}>{i + 1}<select id={'par-' + (i + 1)} value={String(parOf(e, i + 1))} onChange={ev => setPar(i + 1, +(ev.target as HTMLSelectElement).value)}>{[3, 4, 5, 6].map(v => <option value={String(v)}>{v}</option>)}</select></label>)}</div></div>
 
       <SecHead title="Scoring & access" />
@@ -404,9 +438,7 @@ function Settings() {
       <ExecList />
 
       <SecHead title="History" />
-      <p class="note">Adds the winners and every team’s finish. Saving again updates the same year.</p>
-      <div class="inline"><button class="btn primary" onClick={() => { saveYearToHistory().then(() => toast((+(E().date || '').slice(0, 4) || new Date().getFullYear()) + ' saved to History')).catch(err => toast(err?.message || 'Couldn’t save. Try again.')); }}>Save this year to History</button>
-        <button class="btn" onClick={() => goPage('history')}>Open History</button></div>
+      <HistorySave />
 
       <SecHead title="Start a new event" />
       <p class="note">This erases the scores, players, {ryder ? 'matches' : 'teams, groups'} and phone links, and it can’t be undone. Save this year to History first.</p>
@@ -422,7 +454,8 @@ function Settings() {
 function CrosswindsPick() {
   const e = E(), n9 = nH(e) === 9, cur = ninesOf(e.course), front = cur[0] || '', back = cur[1] || '';
   // tap a picked nine again to un-pick it (Will, Nov 26); its holes keep whatever pars they had
-  const set = (f: string, b: string) => { const c = crosswinds(f, n9 ? '' : b, e.pars || []); saveEvent(c); toast(c.course); };
+  const set = (f: string, b: string) => twice('nines:' + f + '/' + b, () => { const c = crosswinds(f, n9 ? '' : b, e.pars || []); saveEvent(c); toast(c.course); });
+  const askN = asking('nines');
   const pickFront = (v: string) => set(v === front ? '' : v, back === v ? '' : back);
   const pickBack = (v: string) => set(front, v === back ? '' : v);
   const played = S.players.length && Object.keys(S.scores).length;
@@ -435,6 +468,7 @@ function CrosswindsPick() {
       <small class="note">{front && (back || n9) ? `Par ${(e.pars || []).slice(0, nH(e)).reduce((a, b) => a + (+b || 0), 0)}. Tap a nine again to un-pick it.`
         : front || back ? `Pick the ${front ? 'back' : 'front'} nine too.`
         : 'The course name and pars fill in.'}{played ? ' Scores already entered stay on their hole numbers.' : ''}</small>
+      {askN ? <small class="ferr" role="alert">Scores are already in. Tap the same nine again to change it: the pars change, so every team’s score to par changes.</small> : null}
     </div>
   );
 }

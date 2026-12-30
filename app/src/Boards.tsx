@@ -129,7 +129,7 @@ function NineCard({ units }: { units: Unit[] }) {
           <td class="nm">{label(u)}</td>
           {hs.map(h => { if (!own.has(h)) return <td class="off">–</td>;
             const v = hv(u, h), d = v - parOf(e, h);
-            return <td><span class={'m' + (!v ? '' : d <= -2 ? ' eag' : d === -1 ? ' bir' : d === 1 ? ' bog' : d >= 2 ? ' dbl' : '')}>{v || ''}</span></td>; })}
+            return <td><span class={'m' + (!v ? '' : d <= -2 ? ' eag' : d === -1 ? ' bir' : d === 1 ? ' bog' : d >= 2 ? ' dbl' : '')}>{v ? <span class="num-c">{v}</span> : ''}</span></td>; })}
           <td class="sub">{sum(u, a, b) || ''}</td>
           {more ? <td class="sub tot">{backOn ? <>{l.strokes || ''}{l.thru ? <small>{rel(l)}</small> : null}</> : l.thru ? rel(l) : ''}</td> : null}
         </tr>; })}
@@ -152,7 +152,7 @@ export function Scorecard({ units, editable }: { units: Unit[]; editable?: (u: U
             if (!own.has(h)) return <td class="off">–</td>; // split format: this unit doesn't score on this nine
             const v = +(sc['h' + h] as number) || 0, d = v ? v - parOf(e, h) : 0;
             if (editable) return <td><input type="number" inputMode="numeric" min={1} max={15} id={`e-${u.id}-${h}`} value={v || ''} aria-label={`Hole ${h}`} onInput={ev => editable(u, h, (ev.target as HTMLInputElement).value)} /></td>;
-            return <td>{v ? <span class={'m' + (d <= -2 ? ' eag' : d < 0 ? ' bir' : d >= 2 ? ' dbl' : d > 0 ? ' bog' : '')}>{v}</span> : '–'}</td>;
+            return <td>{v ? <span class={'m' + (d <= -2 ? ' eag' : d < 0 ? ' bir' : d >= 2 ? ' dbl' : d > 0 ? ' bog' : '')}><span class="num-c">{v}</span></span> : '–'}</td>;
           })}<td class="tot">{l.strokes || '–'}</td><td class="tot">{l.thru ? (stab ? l.pts : parText(l.rel)) : '–'}</td></tr>;
         })}
       </tbody>
