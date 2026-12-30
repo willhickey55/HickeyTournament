@@ -6,6 +6,7 @@ import { DEFAULT_EVENT, PARS18, isRyder, sideName, splitOn, teamBall } from './l
 import { byOrder, cardLabel, groupDone, playersIn, resultsCsv, roundOf, teamRows } from './lib/scoring';
 import { byYear, entryFromBoard, sameResults, type HistoryEntry } from './lib/history';
 import { saveQueue } from './lib/savequeue';
+import { cardSeen, type Seen, type SubmitResult } from './lib/submit';
 import { liveAt, liveNow, revealed } from './lib/time';
 import { boardPops, boardSnap, type BoardSnap, type Pop } from './lib/pops';
 import type { EventDoc, Group, MatchResult, Player, Team } from './lib/types';
@@ -49,7 +50,7 @@ export function start(a: Api) {
   // still send when signal comes back, but only while the page stays open, so the no-signal bar says so.
   try { const r = indexedDB.open('unhgolf-check'); r.onerror = () => { S.noDisk = true; emit(); }; r.onsuccess = () => { try { r.result.close(); } catch (_) { /* fine */ } }; }
   catch (_) { S.noDisk = true; }
-  window.addEventListener('online', () => { S.online = true; toast('Back online. Syncing scores'); emit(); refresh(); });
+  window.addEventListener('online', () => { S.online = true; toast('Back online. Syncing scores'); emit(); refresh(); checkSubmit(); });
   // Keep the board live on the course (Will, Oct 23: it stalled until a refresh): reopen the connection when the page
   // comes back after 20+ seconds away (screen locked, other app) and when signal returns. No timer: each reopen can
   // cost a few reads per phone, and the free plan has a daily read limit.
@@ -86,6 +87,7 @@ function onAuth(u: User | null) {
   S.canOrg = isDemo() ? S.canOrg : isOrgEmail(); S.org = S.canOrg && !S.asPlayer;
   watchAdmins(); watchCourse();
   watchMember(); syncSubs(); migrateRoster(); ensureEvent();
+  resumeSubmit();
   emit();
 }
 let unAdmins: Unsub | null = null;
@@ -140,7 +142,7 @@ function ensureEvent() {
 function startEventSubs() {
   const a = api(), eid = S.eid;
   sub('ev:doc', () => a.watchDoc('events/' + eid, d => { S.ev = d; S.evReady = true; ensureEvent(); syncSubs(); armLive(); emit(); }, () => { S.evReady = true; emit(); }));
-  sub('ev:groups', () => a.watchCol(P('groups'), null, ds => { S.groups = (ds as Group[]).sort(byOrder); S.groupsReady = true; S.dataAt = Date.now(); ensureCodes(); armLive(); noteBoard(); emit(); }, () => { S.groupsReady = true; emit(); }));
+  sub('ev:groups', () => a.watchCol(P('groups'), null, ds => { S.groups = laySubmit(ds as Group[]).sort(byOrder); S.groupsReady = true; S.dataAt = Date.now(); ensureCodes(); armLive(); noteBoard(); emit(); }, () => { S.groupsReady = true; emit(); }));
   sub('ev:roster', () => a.watchDoc(P('roster/main'), d => {
     S.rosterReady = true; S.rosterDoc = !!d;
     if (d) { unsub('ev:players'); unsub('ev:teams'); S.players = fromMap(d.players) as Player[]; S.teams = fromMap(d.teams) as Team[]; }
@@ -283,7 +285,7 @@ export async function startNewEvent() {
     const keep = { name: cur.name, eyebrow: cur.eyebrow, tagline: cur.tagline || '', tabTitle: cur.tabTitle || '', bandColor: cur.bandColor, logo: cur.logo, logoImg: cur.logoImg || '', format: cur.format, holes: cur.holes };
     await a.set('events/' + eid, { ...DEFAULT_EVENT, ...keep, course: cur.course || DEFAULT_EVENT.course, pars: cur.pars || PARS18, createdAt: Date.now() }, false);
     Object.assign(S, { groups: [], players: [], teams: [], scores: {}, codes: {}, myGroup: null, view: 'home', tab: 'settings' });
-    sends.reset(); lastScore.entry = null; submission.error = ''; toast('Erased. Set up the next event');
+    sends.reset(); lastScore.entry = null; submission.error = ''; setWaitingSubmit(null); toast('Erased. Set up the next event');
     emit(); window.scrollTo(0, 0);
   } catch (e) { console.warn(e); throw new Error('Reset incomplete. Some event data may already be cleared. Check your connection and retry.'); }
 }
@@ -436,20 +438,95 @@ export function claimScoring() {
   g.scorers = [...scorersOf(g), S.uid]; q(() => api().addScorer(P('groups/' + g.id), S.uid));
   toast('You’re keeping score'); S.hole = null; S.view = 'score'; wake(); emit(); window.scrollTo(0, 0);
 }
-/* Submit (Will, Oct 28): goes through right away, even with no signal. Waiting scores are flushed first, and Firebase
-   sends one phone's saves in order, so they reach the server before the submit does (and stay queued on the phone if
-   the page is closed). The only block is a score that FAILED to save (rejected): Submit stays off until it's re-entered.
-   If the submit itself is turned away (card locked), the card reopens on this phone with a message. */
+/* Submit (Will, Oct 28): goes through right away, even with no signal: they tap Submit and go.
+   Since Dec 30 it locks the card only if the saved card is the one this phone saw. The scores on the screen are
+   remembered at the tap (also on the phone's disk, so a reload keeps them). Then, once this phone's own scores have
+   reached the server, one transaction reads the card from the server, compares, and sets it to submitted only if they
+   match (api.submitCard). Until that has happened the card shows as submitted on this phone only.
+   - a score differs: not submitted, the card reopens here with a message.
+   - another phone already submitted the same scores: done. Different scores: said, and the exec sorts it out.
+   - no signal: the check waits for it, however long, and across reloads.
+   The only block at the tap is a score that FAILED to save (rejected): Submit stays off until it's re-entered. */
+type WaitingSubmit = { gid: string; uid: string; eid: string; at: number; seen: Seen; later: boolean };
+const SUBMIT_KEY = 'hickey:submit';
+export const SUBMIT_MSG = {
+  changed: 'Not submitted: a score changed on another phone. Check the card, then submit again.',
+  unsaved: 'Not submitted: some scores from this phone weren’t saved. Re-enter the holes shown, then submit again.',
+  other: 'Another phone already submitted this card with different scores. Check with the exec.',
+  refused: 'The submit didn’t go through. Check with the exec; the card may be locked.',
+};
+let waitingSubmit: WaitingSubmit | null = null, submitRunning = false, submitTimer: ReturnType<typeof setTimeout> | undefined, submitWait = 5000;
+function setWaitingSubmit(w: WaitingSubmit | null) {
+  waitingSubmit = w;
+  try { if (w) localStorage.setItem(SUBMIT_KEY, JSON.stringify(w)); else localStorage.removeItem(SUBMIT_KEY); } catch (_) { /* private mode: kept while the page stays open */ }
+}
+const mySubmit = () => (waitingSubmit && waitingSubmit.uid === S.uid && waitingSubmit.eid === S.eid ? waitingSubmit : null);
+/** Is a submit from this phone still waiting to be checked? (for tests and the screens) */
+export const submitWaiting = () => !!mySubmit();
+/** Groups from the database, with the card this phone has submitted (not checked yet) shown as submitted. */
+function laySubmit(groups: Group[]): Group[] {
+  const w = mySubmit();
+  return w ? groups.map(g => (g.id === w.gid && !g.submitted ? { ...g, submitted: true, submittedAt: w.at } : g)) : groups;
+}
+/** Every doc that can hold a score for this card: the match itself, its players, its teams. */
+const cardIds = (gid: string) => [gid, ...S.players.filter(p => p.groupId === gid).map(p => p.id), ...S.teams.filter(t => t.id && t.groupId === gid).map(t => t.id)];
+
 export function submitScores() {
-  const g = groupById(S.myGroup); if (!g || !groupDone(C(), g)) return;
+  const g = groupById(S.myGroup); if (!g || !groupDone(C(), g) || mySubmit()) return;
   if (failedFor(g.id).length) { submission.error = 'Some scores weren’t saved. Re-enter the holes shown above, then submit.'; emit(); return; }
   flushScores();
   const later = !S.online || sends.waiting() > 0;
   submission.error = ''; g.submitted = true; g.submittedAt = Date.now();
-  const p = api().update(P('groups/' + g.id), { submitted: true, submittedAt: g.submittedAt });
-  sends.track(1, p.then(() => {}, () => {}), ['submit:' + g.id]); // shown as waiting; a turned-away submit isn't a failed score
-  p.catch(() => { const cur = groupById(g.id); if (cur) cur.submitted = false; submission.error = 'The submit didn’t go through. Check with the exec; the card may be locked.'; emit(); });
+  setWaitingSubmit({ gid: g.id, uid: S.uid, eid: S.eid, at: g.submittedAt, seen: cardSeen(cardIds(g.id), S.scores), later });
   toast(later ? 'Submitted, sends when you have signal' : 'Scores submitted'); S.view = 'home'; emit(); window.scrollTo(0, 0);
+  checkSubmit();
+}
+/** After a reload: pick up a submit that was still waiting (called once this phone knows who it is). */
+export function resumeSubmit() {
+  if (!waitingSubmit) { try { const w = JSON.parse(localStorage.getItem(SUBMIT_KEY) || 'null'); if (w && w.gid && w.seen) waitingSubmit = { ...w, later: true }; } catch (_) { /* nothing kept */ } }
+  if (!mySubmit()) return;
+  S.groups = laySubmit(S.groups);
+  checkSubmit();
+}
+/** Run the waiting submit's check now if it can run; otherwise it runs when signal is back (and on a timer). */
+export async function checkSubmit() {
+  const w = mySubmit(); if (!w || submitRunning || !S.api) return;
+  submitRunning = true; clearTimeout(submitTimer);
+  let end: SubmitResult | 'refused' | null = null;
+  try {
+    // this phone's own scores first (with no signal this waits; a save that failed shows up in the comparison)
+    try { await sends.settled(); } catch (_) { /* compared below */ }
+    if (waitingSubmit !== w) return;
+    if (!navigator.onLine) return; // the 'online' listener calls this again
+    const ids = [...new Set([...Object.keys(w.seen), ...cardIds(w.gid).filter(id => S.serverScores[id])])];
+    const p = api().submitCard(P('groups/' + w.gid), P('scores'), ids, w.seen, w.at);
+    sends.track(1, p.then(() => {}, () => {}), ['submit:' + w.gid]); // shown as waiting; a turned-away submit isn't a failed score
+    end = await p;
+  } catch (e: any) {
+    // Not allowed (event locked, no longer a scorer) or the card is gone: that won't fix itself. Anything else is signal.
+    if (e && ['permission-denied', 'not-found', 'invalid-argument', 'unauthenticated'].includes(e.code)) end = 'refused';
+    else console.warn(e);
+  } finally {
+    submitRunning = false;
+    if (waitingSubmit === w) {
+      if (end) submitEnded(w, end);
+      else { submitTimer = setTimeout(checkSubmit, submitWait); submitWait = Math.min(submitWait * 2, 60000); }
+    }
+  }
+}
+function submitEnded(w: WaitingSubmit, end: SubmitResult | 'refused') {
+  setWaitingSubmit(null); submitWait = 5000;
+  const g = groupById(w.gid);
+  if (end === 'ok' || end === 'same') { if (g) g.submitted = true; if (w.later) toast('Scores submitted'); emit(); return; }
+  if (end === 'other') { if (g) g.submitted = true; submission.error = SUBMIT_MSG.other; emit(); return; }
+  // not submitted: the card is open again on this phone
+  if (g) { g.submitted = false; delete g.submittedAt; }
+  // a save of this phone's that lost to a newer score from another phone is a changed score, not a failed save
+  const ids = new Set(Object.keys(w.seen));
+  sends.clear(sends.failedFields.filter(k => { const [id, key] = k.split(':'), v = S.serverScores[id]?.holes?.[key]; return ids.has(id) && v != null && String(v) !== '' && String(v) !== w.seen[id][key]; }));
+  submission.error = end === 'refused' ? SUBMIT_MSG.refused : failedFor(w.gid).length ? SUBMIT_MSG.unsaved : SUBMIT_MSG.changed;
+  if (end === 'changed' && S.myGroup === w.gid && S.view === 'home' && iScore(w.gid)) { S.view = 'score'; S.review = true; S.hole = null; S.confirm = null; window.scrollTo(0, 0); }
+  emit();
 }
 
 /* Keep the screen on while scoring. */

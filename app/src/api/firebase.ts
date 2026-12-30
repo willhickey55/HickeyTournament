@@ -7,6 +7,7 @@ import {
   arrayUnion, collection, deleteDoc, deleteField, disableNetwork, doc, enableNetwork, getDocs, initializeFirestore, waitForPendingWrites, limit, onSnapshot, persistentLocalCache,
   persistentMultipleTabManager, query, runTransaction, setDoc, updateDoc, where as fbWhere, writeBatch, type Firestore, type Query,
 } from 'firebase/firestore';
+import { sameCard } from '../lib/submit';
 import type { Api, Doc, Where } from './types';
 
 const clean = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -45,6 +46,19 @@ export function firebaseApi(config: object): Api {
       const ref = doc(db, path), data = (await t.get(ref)).data();
       if (!data || data.by !== by || data.updatedAt !== at || (data.holes?.[key] ?? null) !== expected) throw new Error('This score changed on another phone. Review the card instead.');
       t.update(ref, { ['holes.' + key]: previous, ['at.' + key]: Date.now(), updatedAt: Date.now(), by });
+    }),
+    // Reads come from the server and the write goes with them: if a score changes between the read and the lock,
+    // Firebase runs this again. Only `submitted` and `submittedAt` are written, as before, so the rules are unchanged.
+    submitCard: (gp, col, ids, seen, at) => runTransaction(db, async t => {
+      const gref = doc(db, gp), g = (await t.get(gref)).data();
+      if (!g) throw Object.assign(new Error('This card is gone.'), { code: 'not-found' });
+      const have: Record<string, Record<string, unknown>> = {};
+      for (const id of ids) have[id] = (await t.get(doc(db, col + '/' + id))).data()?.holes || {};
+      const same = sameCard(seen, have);
+      if (g.submitted === true) return same ? 'same' : 'other';
+      if (!same) return 'changed';
+      t.update(gref, { submitted: true, submittedAt: at });
+      return 'ok';
     }),
     waitPending: () => waitForPendingWrites(db),
     watchDoc: (p, cb, err) => keep(fail => onSnapshot(doc(db, p), s => cb(s.exists() ? asDoc(s) : null), fail), err),
