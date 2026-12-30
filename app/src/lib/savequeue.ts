@@ -45,6 +45,15 @@ export function saveQueue(write: (id: string, w: Waiting) => void, ms = SAVE_PAU
       (id ? [id] : [...waiting.keys()]).forEach(k => { stop(k); waiting.delete(k); });
       for (let i = sent.length - 1; i >= 0; i--) if (!id || sent[i].id === id) sent.splice(i, 1);
     },
+    /** Stop laying these just-saved holes on top of the live scores: the database turned the save away, so what it
+        holds is the truth. Scores still waiting to be saved are left alone. */
+    forget(id: string, holes: string[]) {
+      for (let i = sent.length - 1; i >= 0; i--) {
+        if (sent[i].id !== id) continue;
+        holes.forEach(h => delete sent[i].holes[h]);
+        if (!Object.keys(sent[i].holes).length) sent.splice(i, 1);
+      }
+    },
     /** Live scores from the database with this phone's waiting (and just-saved) scores laid on top. */
     overlay<T extends ScoreLike>(scores: Record<string, T>): Record<string, T> {
       const now = timers.now();

@@ -118,3 +118,17 @@ From a full check Will asked for after fixing the same bugs in unh-golf (report:
   one team; one scorer per team avoids it, and the exec can fix any card in the Scores tab.
   Also small: Holes 18 -> 9 -> 18 drops the back nine's name from the course line.
 - Still to do (Will): look at the score shapes on a real iPhone; the live exec test from Plain words is still open.
+
+## Newest score wins (Dec 30; branch `newest-score-wins`, PR open, NOT merged and rules NOT published: wait for Will's OK)
+Will: an old score beating a newer one "might actually happen" (two phones on one team, one out of signal). The malicious-scorer rules
+(values, signer, empty submit) he does NOT want: family event.
+- Each score save carries `at.{hole}` = when it was entered (actions.ts, `scoreQ` writer; Undo stamps it too). New rule on
+  `scores/{id}` (`holesNotOlder`): a save that changes h1..h18 must not have an older `at` than the saved one. `at` added to the allowed
+  keys. Saves with no `at` pass, and the exec is not held to it. Ryder-only keys (h1_2, s1_pid) are not checked.
+- A save turned away that way isn't a failed save: `turnedAway()` drops this phone's copy, and 1.5 s later, if the card is still open and
+  the database holds a different score for the hole, clears the failure and says "Hole 7 was changed on another phone...". Anything else
+  refused stays "not saved". `S.serverScores` = the database's scores without this phone's overlay.
+- ORDER MATTERS: publish the rules FIRST (they accept today's live page), then merge. The new page with the old rules would have every
+  score save refused (the old rules don't allow `at`).
+- The rules change has NOT been run anywhere: the emulator can't be downloaded here. Check it in the Firebase console's Rules
+  Playground before publishing, then two phones on the live site. Tests: test/newest-wins.test.ts (the page's side only).

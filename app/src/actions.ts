@@ -182,10 +182,10 @@ function syncSubs() {
   const a = S.api; if (!a || !S.eid) return;
   const wantAll = S.org || revealed(E());
   const key = wantAll ? 'ev:scores:all' : (S.myGroup ? 'ev:scores:g:' + S.myGroup : null);
-  [...subs.keys()].filter(k => k.startsWith('ev:scores:') && k !== key).forEach(k => { unsub(k); S.scores = scoreQ.overlay({}); });
+  [...subs.keys()].filter(k => k.startsWith('ev:scores:') && k !== key).forEach(k => { unsub(k); S.serverScores = {}; S.scores = scoreQ.overlay({}); });
   if (!key) S.scoresReady = S.memberLoaded;
   else if (!subs.has(key)) S.scoresReady = false;
-  if (key) sub(key, () => a.watchCol(P('scores'), wantAll ? null : ['groupId', '==', S.myGroup], ds => { S.scores = scoreQ.overlay(Object.fromEntries(ds.map(d => [d.id, d]))); S.scoresReady = true; S.dataAt = Date.now(); noteBoard(); emit(); }, () => { S.scoresReady = true; emit(); }));
+  if (key) sub(key, () => a.watchCol(P('scores'), wantAll ? null : ['groupId', '==', S.myGroup], ds => { S.serverScores = Object.fromEntries(ds.map(d => [d.id, d])); S.scores = scoreQ.overlay(S.serverScores); S.scoresReady = true; S.dataAt = Date.now(); noteBoard(); emit(); }, () => { S.scoresReady = true; emit(); }));
   if (S.org) sub('ev:codes', () => a.watchCol(P('codes'), null, ds => { S.codes = Object.fromEntries(ds.map(d => [d.id, d.code])); S.codesLoaded = true; ensureCodes(); emit(); }, () => {}));
   else unsub('ev:codes');
 }
@@ -345,9 +345,36 @@ const scoreQ = saveQueue((id, w) => {
   const groupId = unitById(id)?.groupId ?? w.groupId;
   const at = Date.now();
   const u = lastScore.entry; if (u && u.id === id && w.holes[u.key] === u.value) u.at = at;
-  try { const p = api().set(P('scores/' + id), { groupId, holes: w.holes, updatedAt: at, by: S.uid }, true); sends.track(Object.keys(w.holes).length, p, Object.keys(w.holes).map(h => id + ':' + h)); reportFail(p); }
-  catch (e) { reportFail(Promise.reject(e)); }
+  // `at`: when each hole was entered. The rules turn away a score older than the one already saved for that hole, so a
+  // phone that was out of signal can't bring its old score back over a newer one from another phone or the exec.
+  const stamps = Object.fromEntries(Object.keys(w.holes).map(h => [h, at]));
+  try {
+    const p = api().set(P('scores/' + id), { groupId, holes: w.holes, at: stamps, updatedAt: at, by: S.uid }, true);
+    sends.track(Object.keys(w.holes).length, p, Object.keys(w.holes).map(h => id + ':' + h));
+    p.catch(e => { if (e && e.code === 'permission-denied') turnedAway(id, groupId, { ...w.holes }); else reportFail(Promise.reject(e)); });
+  } catch (e) { reportFail(Promise.reject(e)); }
 });
+/** A score save the database refused. First show what the database really has (drop this phone's copy of those holes).
+    Then, a moment later (so a card that was just submitted or locked has shown up): if this is still this phone's
+    open card and the database holds a different score for the hole, the save lost to a newer score. That isn't a
+    failed save, so it is said once and not kept as a warning. Anything else stays "not saved" (failedFor). */
+export const TURNED_AWAY_MS = 1500;
+function turnedAway(id: string, groupId: string, holes: Record<string, number | string | null>) {
+  const keys = Object.keys(holes);
+  scoreQ.forget(id, keys); S.scores = scoreQ.overlay(S.serverScores); emit();
+  setTimeout(() => {
+    S.scores = scoreQ.overlay(S.serverScores); // whatever has arrived since
+    const lost = keys.filter(k => sends.failedFields.includes(id + ':' + k)); // not re-entered since
+    const has = (k: string) => S.serverScores[id]?.holes?.[k] ?? null;
+    const beaten = iScore(groupId) ? lost.filter(k => has(k) !== null && String(has(k)) !== '' && has(k) !== holes[k]) : [];
+    if (beaten.length) {
+      sends.clear(beaten.map(k => id + ':' + k));
+      const nums = [...new Set(beaten.map(k => k.replace(/^[hs](\d+).*$/, '$1')))];
+      toast(`${nums.length === 1 ? 'Hole ' + nums[0] + ' was' : 'Holes ' + nums.join(', ') + ' were'} changed on another phone after you entered ${nums.length === 1 ? 'it' : 'them'}. The newer score is kept.`);
+    } else if (lost.length) toast('Some scores did not save');
+    emit();
+  }, TURNED_AWAY_MS);
+}
 /** Save waiting scores now: before submitting, and whenever the page is hidden or closed. */
 export const flushScores = () => scoreQ.flush();
 export const queuedScores = () => scoreQ.size;

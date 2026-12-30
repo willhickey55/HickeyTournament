@@ -57,5 +57,6 @@ export interface Group {
   pts?: number;              // points per match (each back-nine singles counts as its own match)
   round?: number;            // which round the match is in (missing = 1); a player is in one match per round
 }
-export interface ScoreDoc { id?: string; groupId?: string; holes?: Record<string, number | MatchResult | null> }
+/** `at`: when each hole's score was entered (ms, by the phone's clock), so the rules can turn away an older score that arrives late. */
+export interface ScoreDoc { id?: string; groupId?: string; holes?: Record<string, number | MatchResult | null>; at?: Record<string, number> }
 export type Unit = Player | Team;

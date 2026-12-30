@@ -44,7 +44,7 @@ export function firebaseApi(config: object): Api {
     undoScore: (path, key, expected, previous, by, at) => runTransaction(db, async t => {
       const ref = doc(db, path), data = (await t.get(ref)).data();
       if (!data || data.by !== by || data.updatedAt !== at || (data.holes?.[key] ?? null) !== expected) throw new Error('This score changed on another phone. Review the card instead.');
-      t.update(ref, { ['holes.' + key]: previous, updatedAt: Date.now(), by });
+      t.update(ref, { ['holes.' + key]: previous, ['at.' + key]: Date.now(), updatedAt: Date.now(), by });
     }),
     waitPending: () => waitForPendingWrites(db),
     watchDoc: (p, cb, err) => keep(fail => onSnapshot(doc(db, p), s => cb(s.exists() ? asDoc(s) : null), fail), err),
