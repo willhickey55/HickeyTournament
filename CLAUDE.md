@@ -96,7 +96,7 @@ Ported by hand from unh-golf events-app (4d3213d, bd37422, 94999e2), in this sit
 - Settings → Format is an even 3 x 3 (`Seg cls="thirds"`).
 - Running text is Archivo and navy now (it was falling back to the phone's own font in black, because `body` can't see #app's variables).
 
-## Scoring check fixes (Dec 29-30; branch `scoring-fixes`, PR open, NOT merged: wait for Will's OK)
+## Scoring check fixes (Dec 29-30; LIVE: PR #3 merged Dec 30 ~12:05 AM with Will's OK; branch `scoring-fixes` can be deleted)
 From a full check Will asked for after fixing the same bugs in unh-golf (report: https://claude.ai/artifact/CdTzESTkfL5qw69eEHzfiG). No rules or saved-data changes.
 - Score marks: `scoresize.ts` sets `--sv/--svf` (the score between − and +) and `--sm/--smf` (Review marks) as whole even px, used for
   width AND height, so the birdie circle / bogey square are true (they were 48 x 44.25). Numbers sit in a `.num-c` span
@@ -112,7 +112,9 @@ From a full check Will asked for after fixing the same bugs in unh-golf (report:
   same phone. The home card says which holes didn't save (`NotSaved` in Player.tsx), also after the card is locked.
 - Exec: Format, Holes and the Crosswinds nines need a second tap once any score is in (`twice` in Org.tsx); pars show a note.
 - Tests: test/fixes-dec29.test.ts, co-champion cases in history.test.ts, test/random-scramble.test.ts (500 rounds vs a separate sum).
-- NOT done, waiting on Will: (1) an offline phone's old score can overwrite a newer one, and (10) rules don't check values / signer /
-  empty submit: both need new Firestore rules, which couldn't be tested here (emulator download blocked). (5) Submit with no signal can
-  lock a card with another phone's fix unseen: fixing it means Submit needs signal, which undoes Will's Oct 28 choice, so ask first.
+- Decided by Will, Dec 30: Submit keeps working with no signal (no change for item 5).
+- NOT done: (1) an offline phone's old score can overwrite a newer one, and (10) rules don't check values / signer / empty submit.
+  Both need new Firestore rules, which couldn't be tested here (emulator download blocked). Only matters with two phones scoring
+  one team; one scorer per team avoids it, and the exec can fix any card in the Scores tab.
   Also small: Holes 18 -> 9 -> 18 drops the back nine's name from the course line.
+- Still to do (Will): look at the score shapes on a real iPhone; the live exec test from Plain words is still open.
