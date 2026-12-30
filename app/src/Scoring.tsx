@@ -6,7 +6,7 @@
    - CardScoring:  a Ryder card with a layout (9-hole matches, split at the turn, stroke-play nines). */
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { lastScore, undoLastScore, undoOpen, queuedScores, submission, flushScores, sends, setCardHole, setHole, setMatchHole, submitScores } from './actions';
+import { failedFor, lastScore, undoLastScore, undoOpen, queuedScores, submission, flushScores, sends, setCardHole, setHole, setMatchHole, submitScores } from './actions';
 import { FORMATS, MTYPES, fmtAt, fmtOf, isTeam, nH, oneBallAt, parOf, sideName, splitOn } from './lib/event';
 import { individualRows, teamRows } from './lib/scoring';
 import { revealed } from './lib/time';
@@ -58,10 +58,10 @@ const Bar = ({ children }: { children: ComponentChildren }) => <div class="sc-ba
 /** "Saving scores…" right after a tap, "✓ All scores sent" for a moment, then nothing (Will, Oct 28). Stays while
     scores wait for signal or a save failed. */
 function SaveLine() {
-  const waiting = sends.waiting(true) + queuedScores();
+  const waiting = sends.waiting(true) + queuedScores(), bad = failedFor(S.myGroup); // this card's failed saves only
   return <>
     {submission.error ? <p class="sc-err" role="alert">{submission.error}</p> : null}
-    {sends.failed ? <p class="sc-err" role="alert">Some scores were not saved. Re-enter the affected holes before submitting. Ask the exec if saving is not allowed.<small>Affected: {sends.failedFields.map(k => k.split(':').pop()).join(', ')}</small></p>
+    {bad.length ? <p class="sc-err" role="alert">Some scores were not saved. Enter them again before you submit, or ask the exec.<small>Not saved: {/^\d/.test(bad[0]) ? (bad.length === 1 ? 'hole ' : 'holes ') : ''}{[...new Set(bad)].join(', ')}</small></p>
       : <div role="status" aria-live="polite" class={'sc-save' + (submission.busy || waiting || sends.old ? ' wait' : sends.justSent ? ' ok' : '')}>
         {submission.busy ? (S.online ? 'Submitting… keep this page open' : 'Waiting for connection to submit…')
           : waiting || sends.old ? (S.online ? 'Saving scores…' : 'Scores waiting for connection')
@@ -86,7 +86,7 @@ function GoBackFloat({ h }: { h: number }) {
 }
 function SubmitBlock({ title, body, label }: { title: string; body: string; label: string }) {
   return <div class="sc-done"><b class="sc-dt">{title}</b><p>{body}</p>
-    <Confirm disabled={submission.busy || !!sends.failed} id="submit" cls={'sc-btn' + (S.confirm === 'submit' ? ' sc-conf' : '')} label={label} again="Tap again to submit and lock" onYes={submitScores} /></div>;
+    <Confirm disabled={submission.busy || failedFor(S.myGroup).length > 0} id="submit" cls={'sc-btn' + (S.confirm === 'submit' ? ' sc-conf' : '')} label={label} again="Tap again to submit and lock" onYes={submitScores} /></div>;
 }
 /** Front nine / back nine in rows of 5. `only` = just that nine (the other one is folded into a summary line). */
 function Grid({ seq, cell, only, backLabel }: { seq: number[]; cell: (h: number) => ComponentChildren; only?: 'front' | 'back'; backLabel?: string }) {
@@ -97,7 +97,7 @@ function Grid({ seq, cell, only, backLabel }: { seq: number[]; cell: (h: number)
 function Stepper({ name, v, par, onStep, onPar, under, underz }: { name: string; v: number; par: number; onStep: (d: number) => void; onPar: () => void; under?: string; underz?: boolean }) {
   return <div class="sc-stp"><div class="sc-stepper">
     <button type="button" aria-label={`One fewer stroke for ${name}`} onClick={() => onStep(-1)}>−</button>
-    <button type="button" class={'sc-val ' + mark(v, par)} aria-label={v ? `${name}: ${v} strokes` : `${name}: set to par`} onClick={() => { if (!v) onPar(); }}>{v || 'Par'}</button>
+    <button type="button" class={'sc-val ' + mark(v, par)} aria-label={v ? `${name}: ${v} strokes` : `${name}: set to par`} onClick={() => { if (!v) onPar(); }}><span class="num-c">{v || 'Par'}</span></button>
     <button type="button" class="sc-plus" aria-label={`One more stroke for ${name}`} onClick={() => onStep(1)}>+</button>
   </div>{under ? <span class={'sc-under' + (underz ? ' z' : '')}>{under}</span> : null}</div>;
 }
@@ -122,6 +122,10 @@ export function Scoring() {
   const nav = (d: number) => { const i = idx + d; if (i >= 0 && i < n) goHole(seq[i]); };
   const step = (id: string, d: number) => setHole(id, h, nextStroke(val(id), d, par));
   const allIn = us.length > 0 && us.every(u => val(u.id) > 0);
+  // A score tapped on the wrong hole (Dec 29): − stops at 1, so there was no way to take it off, and it counted in the
+  // total and "thru" on the leaderboard. Clearing saves an empty hole, the same as the exec blanking the box.
+  const anyIn = us.some(u => val(u.id) > 0);
+  const clearHole = () => us.forEach(u => { if (val(u.id)) setHole(u.id, h, null); });
   const title = splitOn(e) ? `${FORMATS[fmtOf(e)].short} → ${FORMATS[e.format2!].short}` : FORMATS[fmtOf(e)].label;
   const sk = skins ? skinsRows(c) : null;
   const word = (id: string) => { const v = val(id); return v ? <>, <b>{scoreName(v - par)}</b></> : null; };
@@ -175,6 +179,7 @@ export function Scoring() {
           : 'Ask the exec to add players to this group.'}</small></div> : null}
         {live}
         <div class="sc-rows">{rows}</div>
+        {anyIn ? <div class="sc-resline sc-clear"><span>Wrong hole?</span><Confirm id={'clear' + h} cls="sc-lnk" label={`Clear hole ${h}`} again={`Tap again to clear hole ${h}`} onYes={clearHole} /></div> : null}
         <Grid seq={seq} cell={cell} />
         <MiniBoard gid={g.id} />
       </div></main>
@@ -226,7 +231,7 @@ function Review({ g }: { g: Group }) {
     {us.map((u, i) => {
       if (!own[i].has(h)) return <td class="off">–</td>;
       const v = val(u, h);
-      return <td><button type="button" class="sc-rvc" aria-label={`${label[i]}, hole ${h}: ${v || 'no score'}. Go to this hole`} onClick={() => goHole(h)}>{v ? <span class={'sc-m ' + mark(v, parOf(e, h))}>{v}</span> : <span class="sc-m gone">–</span>}</button></td>;
+      return <td><button type="button" class="sc-rvc" aria-label={`${label[i]}, hole ${h}: ${v || 'no score'}. Go to this hole`} onClick={() => goHole(h)}>{v ? <span class={'sc-m ' + mark(v, parOf(e, h))}><span class="num-c">{v}</span></span> : <span class="sc-m gone">–</span>}</button></td>;
     })}</tr>;
   const sub = (lab: string, a: number, b: number) => <tr class="sc-rvsub"><th scope="row">{lab}</th><td class="rp">{parSum(a, b)}</td>{us.map((_, i) => <td>{sum(i, a, b) ?? '–'}</td>)}</tr>;
   return (

@@ -94,3 +94,9 @@
 .band .headline img{width:88px;margin-bottom:0}
 @media (max-width:420px){.band .headline img{width:68px}}
 .h-place{margin:0;font-weight:700;align-self:center}
+
+/* co-champions (Dec 29): each tied team on its own line; the editor's "Tied for first" tick */
+.h-names{display:flex;flex-direction:column;gap:8px;min-width:0}
+.h-last b+b{margin-top:6px}
+.h-tied{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;font-size:15px}
+.h-tied input{width:22px;height:22px;margin:0;accent-color:var(--navy,#13233f)}

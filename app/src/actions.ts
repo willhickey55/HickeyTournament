@@ -4,7 +4,7 @@ import type { Api, Unsub, User } from './api/types';
 import { OWNER_EMAIL } from './config';
 import { DEFAULT_EVENT, PARS18, isRyder, sideName, splitOn, teamBall } from './lib/event';
 import { byOrder, cardLabel, groupDone, playersIn, resultsCsv, roundOf, teamRows } from './lib/scoring';
-import { byYear, entryFromBoard, type HistoryEntry } from './lib/history';
+import { byYear, entryFromBoard, sameResults, type HistoryEntry } from './lib/history';
 import { saveQueue } from './lib/savequeue';
 import { liveAt, liveNow, revealed } from './lib/time';
 import { boardPops, boardSnap, type BoardSnap, type Pop } from './lib/pops';
@@ -332,6 +332,15 @@ export async function undoLastScore() {
   finally { lastScore.busy = false; emit(); }
 }
 export const sends = sendTracker(() => emit());
+/** The saves that failed for ONE card (group or match), as hole numbers. Failures used to be counted for the whole
+    phone, so a refused save on one team's card switched Submit off for any other team this phone scored later, until
+    the page was reloaded. A failed field is "unit id:hole key"; 'previous-session' has no card, so it counts for all. */
+export function failedFor(gid: string | null | undefined): string[] {
+  if (!gid || !sends.failed) return [];
+  const ids = new Set([gid, ...S.players.filter(p => p.groupId === gid).map(p => p.id), ...S.teams.filter(t => t.groupId === gid).map(t => t.id)]);
+  return sends.failedFields.filter(k => k === 'previous-session' || ids.has(k.split(':')[0]))
+    .map(k => (k === 'previous-session' ? 'earlier scores' : k.split(':').pop()!.replace(/^[hs](\d+).*$/, '$1')));
+}
 const scoreQ = saveQueue((id, w) => {
   const groupId = unitById(id)?.groupId ?? w.groupId;
   const at = Date.now();
@@ -406,7 +415,7 @@ export function claimScoring() {
    If the submit itself is turned away (card locked), the card reopens on this phone with a message. */
 export function submitScores() {
   const g = groupById(S.myGroup); if (!g || !groupDone(C(), g)) return;
-  if (sends.failed) { submission.error = 'Some scores weren’t saved. Re-enter the holes shown above, then submit.'; emit(); return; }
+  if (failedFor(g.id).length) { submission.error = 'Some scores weren’t saved. Re-enter the holes shown above, then submit.'; emit(); return; }
   flushScores();
   const later = !S.online || sends.waiting() > 0;
   submission.error = ''; g.submitted = true; g.submittedAt = Date.now();
@@ -562,12 +571,31 @@ export async function setHistPhoto(id: string, data: string) {
   if (data) await api().set('histphotos/' + id, { data }, false); else await api().del('histphotos/' + id);
   await api().update('history/' + id, { photo: h.photo });
 }
-/** Settings → "Save this year to history": the final team leaderboard becomes this year's entry. */
-export async function saveYearToHistory(): Promise<string> {
+export const eventYear = () => +(E().date || '').slice(0, 4) || new Date().getFullYear();
+/** This year's History entry as the team leaderboard stands right now (null while it's empty). A tie for first makes
+    every tied team a champion (lib/history.ts). */
+export function boardEntry() {
   const c = C(), e = E();
   const rows = teamRows(c).map(r => ({ pos: r.pos, name: '', players: c.players.filter(p => p.teamId === r.u.id).sort(byOrder).map(p => p.name), strokes: r.strokes, rel: r.rel }));
-  const year = +(e.date || '').slice(0, 4) || new Date().getFullYear();
-  const entry = entryFromBoard(year, e.date, courseText(e.course), rows);
+  return entryFromBoard(eventYear(), e.date, courseText(e.course), rows);
+}
+/** Teams that haven't finished (or started), for the warning before a year is saved: saving mid-round used to make
+    whoever led at that moment the champion, even a team three holes in. Empty teams don't count. */
+export function stillPlaying(): { name: string; thru: number }[] {
+  const c = C(), rows = teamRows(c);
+  return c.teams.filter(t => !t.status).map(t => ({ t, r: rows.find(x => x.u.id === t.id) }))
+    .filter(({ t, r }) => (r ? !r.done : c.players.some(p => p.teamId === t.id)))
+    .map(({ t, r }) => ({ name: t.name, thru: r ? r.thru : 0 }));
+}
+/** How this year's saved History entry compares with the leaderboard: 'none' (not saved, or no scores), 'same', or
+    'changed' (a score was fixed after saving, so History is out of date until it's saved again). */
+export function historyState(): 'none' | 'same' | 'changed' {
+  const now = boardEntry(), saved = S.history.find(h => h.year === eventYear());
+  return !now || !saved ? 'none' : sameResults(now, saved) ? 'same' : 'changed';
+}
+/** Settings → "Save this year to history": the final team leaderboard becomes this year's entry. */
+export async function saveYearToHistory(): Promise<string> {
+  const year = eventYear(), entry = boardEntry();
   if (!entry) throw new Error('No team scores yet: the leaderboard is empty.');
   const same = S.history.find(h => h.year === year);
   const id = await saveHistory(same ? same.id : null, same ? { ...entry, note: same.note || '', photo: same.photo || '' } : entry);

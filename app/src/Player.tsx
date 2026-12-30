@@ -1,5 +1,5 @@
 /* Player side of an event (phone-first): your group/match, keeping score, the leaderboard. */
-import { claimScoring, flushScores, joinGroup, wake } from './actions';
+import { claimScoring, failedFor, flushScores, joinGroup, wake } from './actions';
 import { Boards, CardStat, ContestLines, Pair, Scorecard } from './Boards';
 import { fmtOf, isRyder, sideName } from './lib/event';
 import { byOrder, cardLabel, contestsOf, groupDone, line, mNames, roundOf, mstatus, unitsIn } from './lib/scoring';
@@ -59,6 +59,14 @@ function ScorerButton({ g, start, done }: { g: { id: string; submitted?: boolean
 
 const rounds = () => [...new Set(S.groups.map(roundOf))].sort((a, b) => a - b);
 
+/** Scores from this phone that the database refused, said on the home page too (Dec 29): the warning used to live only on
+    the scoring screen, so it vanished the moment another phone submitted the card. */
+function NotSaved({ g }: { g: Group }) {
+  const bad = [...new Set(failedFor(g.id))]; if (!bad.length) return null;
+  const holes = /^\d/.test(bad[0]) ? (bad.length === 1 ? 'Hole ' : 'Holes ') + bad.join(', ') : 'Some scores';
+  return <p class="mine-warn" role="alert">{holes} from this phone did not save. {g.submitted || E().locked ? 'The card is locked, so ask the exec to check them.' : 'Open the card and enter them again.'}</p>;
+}
+
 /** Once your match is over (decided or submitted) and there's a later round, a way to move this phone to your
     next match (same code check as joining). Hidden while the match is still being played (Will, Oct 21). */
 function NextRound({ g }: { g: Group }) {
@@ -87,6 +95,7 @@ function MyCard() {
         <div class="toprow"><span class="lbl">Your match<span class="lblsub">{rounds().length > 1 ? 'Round ' + roundOf(g) + ', ' : ''}{cardLabel(e, g)}</span></span><span class="lbl" style="white-space:nowrap">{where ? <><i class="ic ic-clock" aria-hidden="true" /> {where}</> : null}</span></div>
         <div class="vsline"><Pair g={g} k="A" /><div class="stat"><CardStat g={g} st={st} /></div><Pair g={g} k="B" /><ContestLines g={g} /></div>
         <ScorerButton g={g} start={st.thru ? 'Score hole ' + st.next : 'Start scoring'} done="Review and submit result" />
+        <NotSaved g={g} />
       </div>
       <NextRound g={g} /></>
     );
@@ -102,6 +111,7 @@ function MyCard() {
           return <div class="toprow" style="font-weight:600"><span>{u.name}</span><span class="myscore">{l.thru ? <>{stab ? l.pts + ' pts' : parText(l.rel)} <span style="font-size:13px;color:var(--bandmuted);font-family:var(--cond)">{l.done ? 'final' : 'thru ' + l.thru}</span></> : <span class="ns">Not started</span>}</span></div>;
         })}</div>
         <ScorerButton g={g} start="Enter scores" done="Review and submit scores" />
+        <NotSaved g={g} />
       </div>
  <SecHead title={one ? 'Your scorecard' : 'Group scorecard'} small={mine ? (others ? `You + ${others} more scoring` : 'You’re scoring') : 'View only'} />
       <Scorecard units={us} />

@@ -108,7 +108,8 @@ html:has(.sc-bar){scrollbar-gutter:stable}
 .sc-stepper>button.sc-plus{background:var(--k-navy);color:#fff}
 .sc-stepper>button:active{transform:scale(.94)}
 .sc-stepper>button:disabled{opacity:.4;cursor:default}
-.sc-stepper>.sc-val{width:clamp(50px,min(calc(var(--H,812px)*.074),calc(var(--W,375px)*.16)),66px);border:0;background:none;position:relative;font-family:var(--k-disp);font-weight:900;font-size:clamp(30px,calc(var(--H,812px)*.046),42px);font-variant-numeric:tabular-nums}
+/* the score: a true square box (--sv from scoresize.ts, a whole even number of px), so its ring is a true circle or square */
+.sc-stepper>.sc-val{width:var(--sv,60px);height:var(--sv,60px);flex:none;border:0;background:none;position:relative;font-family:var(--k-disp);font-weight:900;font-size:var(--svf,37px);line-height:1;font-variant-numeric:tabular-nums}
 .sc-stepper>.sc-val:active{transform:none}
 .sc-val::before{content:"";position:absolute;inset:6px 6px;border:2px solid transparent;pointer-events:none}
 .sc-val.empty{font-family:var(--k-text);font-size:14px;font-weight:700;color:var(--k-mut)}
@@ -239,7 +240,7 @@ table.sc-rv{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-
 .sc-rvh:focus-visible,.sc-rvc:focus-visible{outline:3px solid #4d7cff;outline-offset:-3px}
 .sc-rvc:active{background:var(--k-panel)}
 .sc-rv .off{color:var(--k-mut);opacity:.5}
-.sc-m{display:inline-flex;align-items:center;justify-content:center;width:clamp(28px,calc(var(--H,812px)*.04),36px);height:clamp(28px,calc(var(--H,812px)*.04),36px);font:700 clamp(17px,calc(var(--H,812px)*.024),21px)/1 var(--k-text);color:var(--k-navy);box-sizing:border-box}
+.sc-m{display:inline-flex;align-items:center;justify-content:center;width:var(--sm,32px);height:var(--sm,32px);font:700 var(--smf,19px)/1 var(--k-text);color:var(--k-navy);box-sizing:border-box}
 .sc-m.bir{border:2px solid var(--k-royal);border-radius:50%;color:var(--k-royal)}
 .sc-m.eag{border:2px solid var(--k-royal);border-radius:50%;color:var(--k-royal);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px var(--k-royal)}
 .sc-m.bog{border:2px solid var(--k-navy)}
@@ -257,3 +258,9 @@ table.sc-rv{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-
 .sc-note span{font-size:15px;line-height:1.35;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .sc-note.open span{white-space:pre-line;overflow-wrap:anywhere}
 .sc-note:focus-visible{outline:3px solid #4d7cff;outline-offset:2px}
+
+/* A number inside its circle or square (Dec 29). Centring a line of text centres the font's whole line box, and browsers
+   round that box to whole pixels, so the digit sat up to 1.5px high or low depending on its size. text-box trims the
+   box to the digit itself (cap height to baseline), and that is what gets centred. Browsers without it (before
+   iOS 18.2 / Chrome 133) keep the old placement. */
+.num-c{display:block;line-height:1;text-box:trim-both cap alphabetic}

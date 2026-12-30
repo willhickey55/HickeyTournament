@@ -95,3 +95,24 @@ Ported by hand from unh-golf events-app (4d3213d, bd37422, 94999e2), in this sit
 - The champions card on the live page shows through Dec 31 of the year they won (`champsUp`, Will, Dec 26); after that, History only.
 - Settings → Format is an even 3 x 3 (`Seg cls="thirds"`).
 - Running text is Archivo and navy now (it was falling back to the phone's own font in black, because `body` can't see #app's variables).
+
+## Scoring check fixes (Dec 29-30; branch `scoring-fixes`, PR open, NOT merged: wait for Will's OK)
+From a full check Will asked for after fixing the same bugs in unh-golf (report: https://claude.ai/artifact/CdTzESTkfL5qw69eEHzfiG). No rules or saved-data changes.
+- Score marks: `scoresize.ts` sets `--sv/--svf` (the score between − and +) and `--sm/--smf` (Review marks) as whole even px, used for
+  width AND height, so the birdie circle / bogey square are true (they were 48 x 44.25). Numbers sit in a `.num-c` span
+  (`text-box: trim-both cap alphabetic`), so the digit itself is centred; older browsers keep the old placement. Measured within 0.7px
+  at 8 phone sizes (a "1" sits about 1px right: its own shape).
+- A tie for first = co-champions (Will, Dec 29): `HistoryEntry.co`, `champsOf()`, `entryFromBoard` puts every pos-1 team in. History
+  page, live champions card, Records (each co-champion gets a title; shared years stay out of biggest win / closest finish) and the
+  editor ("Tied for first" tick on a field row) all know it. Old years without `co` read as before.
+- Settings → History (`HistorySave` in Org.tsx): lists teams not finished and needs a second tap to save anyway; says when a tie
+  will save co-champions; says when the leaderboard has changed since the year was saved (`historyState`, `sameResults`).
+- "Clear hole N" under the score on the stroke scoring screen (tap twice): saves an empty hole. − still stops at 1.
+- Failed saves are counted per card (`failedFor(gid)`): a refused save on one team no longer blocks Submit for another team on the
+  same phone. The home card says which holes didn't save (`NotSaved` in Player.tsx), also after the card is locked.
+- Exec: Format, Holes and the Crosswinds nines need a second tap once any score is in (`twice` in Org.tsx); pars show a note.
+- Tests: test/fixes-dec29.test.ts, co-champion cases in history.test.ts, test/random-scramble.test.ts (500 rounds vs a separate sum).
+- NOT done, waiting on Will: (1) an offline phone's old score can overwrite a newer one, and (10) rules don't check values / signer /
+  empty submit: both need new Firestore rules, which couldn't be tested here (emulator download blocked). (5) Submit with no signal can
+  lock a card with another phone's fix unseen: fixing it means Submit needs signal, which undoes Will's Oct 28 choice, so ask first.
+  Also small: Holes 18 -> 9 -> 18 drops the back nine's name from the course line.
