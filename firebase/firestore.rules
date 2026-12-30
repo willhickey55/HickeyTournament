@@ -102,6 +102,24 @@ service cloud.firestore {
         allow delete: if isOrg();
       }
 
+      // The newest score for a hole wins (Dec 30). Each save carries `at.{hole}` = when the score was entered. A save
+      // that changes a hole must not be older than the one already saved for it, so a phone that was out of signal
+      // can't bring its old score back over a newer one. Saves with no `at` (pages loaded before this change) pass.
+      // The exec is not held to this.
+      function notOlder(h, changed) {
+        return !(h in changed)
+          || request.resource.data.get('at', {}).get(h, 0) >= resource.data.get('at', {}).get(h, 0);
+      }
+      function holesNotOlder() {
+        let changed = request.resource.data.get('holes', {}).diff(resource.data.get('holes', {})).affectedKeys();
+        return notOlder('h1', changed) && notOlder('h2', changed) && notOlder('h3', changed)
+          && notOlder('h4', changed) && notOlder('h5', changed) && notOlder('h6', changed)
+          && notOlder('h7', changed) && notOlder('h8', changed) && notOlder('h9', changed)
+          && notOlder('h10', changed) && notOlder('h11', changed) && notOlder('h12', changed)
+          && notOlder('h13', changed) && notOlder('h14', changed) && notOlder('h15', changed)
+          && notOlder('h16', changed) && notOlder('h17', changed) && notOlder('h18', changed);
+      }
+
       // Scores: a player, a team (scramble / alternate shot), or a Ryder Cup match (keyed by its group id).
       match /scores/{uid2} {
         allow read: if isOrg() || revealed()
@@ -118,8 +136,8 @@ service cloud.firestore {
                   && get(/databases/$(database)/documents/events/$(eid)/players/$(uid2)).data.get('groupId', '') == myGroup())
               || (exists(/databases/$(database)/documents/events/$(eid)/teams/$(uid2))
                   && get(/databases/$(database)/documents/events/$(eid)/teams/$(uid2)).data.get('groupId', '') == myGroup()))
-          && request.resource.data.keys().hasOnly(['groupId', 'holes', 'updatedAt', 'by'])
-          && (resource == null || resource.data.groupId == myGroup()));
+          && request.resource.data.keys().hasOnly(['groupId', 'holes', 'updatedAt', 'by', 'at'])
+          && (resource == null || (resource.data.groupId == myGroup() && holesNotOlder())));
       }
 
 

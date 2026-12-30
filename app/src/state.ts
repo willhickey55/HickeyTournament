@@ -44,6 +44,8 @@ export const S = {
   players: [] as Player[],
   teams: [] as Team[],
   scores: {} as Record<string, ScoreDoc>,
+  /** The scores exactly as the database has them, without this phone's waiting scores laid on top. */
+  serverScores: {} as Record<string, ScoreDoc>,
   rosterDoc: false,
   rosterReady: false,
   legacyP: false,

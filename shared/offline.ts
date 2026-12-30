@@ -26,6 +26,8 @@ export function sendTracker(onChange: () => void, SHOW_MS = 1500) {
       tracker.track(1, done, ['previous-session']);
       done.then(() => {}, () => {}).finally(() => { old = false; onChange(); });
     },
+    /** Drop failures that have been dealt with another way (a score that lost to a newer one from another phone). */
+    clear(fields: string[]) { let n = 0; fields.forEach(k => { if (failures.delete(k)) n++; }); if (n) onChange(); },
     waiting(_offline = false) { return pending.size; },
     get old() { return old; },
     get any() { return any; },
